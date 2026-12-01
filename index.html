@@ -31,17 +31,21 @@
 }
 html, body {
   width: 100%; height: 100%; overflow: hidden;
+  overscroll-behavior: none; /* no bounce or pull-to-refresh on the shell */
   font-family: 'Hanken Grotesk', sans-serif;
   background: #e8e8e8; color: #0a0a0a;
 }
 
-/* Sized by the document (100% of html/body) rather than position: fixed —
-   mobile browsers with a collapsing toolbar (Firefox for Android) lay fixed
-   boxes out against the taller toolbar-hidden viewport, which made the app
-   taller than the visible area and let the page scroll. The backdrop and
-   detail panel live inside .page for the same reason. */
+/* Sized to the visible screen (dvh, with 100% as the fallback) rather than
+   position: fixed — mobile browsers with a collapsing toolbar (Firefox for
+   Android) lay fixed boxes out against the taller toolbar-hidden viewport.
+   The backdrop and detail panel live inside .page for the same reason.
+   touch-action: none means a drag on the app never pans the page, so
+   Firefox can't scroll it or slide its toolbar away; the detail panel is
+   its own scroll container, so it still scrolls, and taps still click. */
 .page {
-  position: relative; width: 100%; height: 100%;
+  position: relative; width: 100%; height: 100%; height: 100dvh;
+  touch-action: none;
   overflow: hidden; overflow: clip; /* clip: the parked panel adds no scroll range */
   display: flex; align-items: center; justify-content: center;
 }
