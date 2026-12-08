@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#fbe4bd">
 <title>Paddle Out — Takwa Bay Surf Forecast</title>
 <meta name="description" content="Should you paddle out at Takwa Bay today? A self-updating surf forecast for Lagos, built from real swell, wind, and tide data.">
 
@@ -26,658 +27,357 @@
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1); /* premium ease-out, no linear feel */
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* slight overshoot, for taps */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ink: #13202a;
+  --muted: #8a9298;
+  --line: #eeece7;
+  --tint: #f6f3ec;
+  --go: #1688a8;    --go-ink: #0f6684;    --go-soft: #eef6f8;
+  --maybe: #e6a43a; --maybe-ink: #a86d10;
+  --skip: #c9cdd1;  --skip-ink: #8a9298;
+  --bad: #c8553d;
+  /* Set per day from the illustration's sky (see SKY below). */
+  --bg: #fbe4bd;
+  --fg: var(--ink);
 }
 html, body {
   width: 100%; height: 100%; overflow: hidden;
   overscroll-behavior: none; /* no bounce or pull-to-refresh on the shell */
-  font-family: 'Hanken Grotesk', sans-serif;
-  background: #e8e8e8; color: #0a0a0a;
+  font-family: 'Hanken Grotesk', sans-serif; color: var(--ink);
+  background: var(--bg);
+  transition: background 0.6s var(--ease);
 }
+button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
 
 /* Sized to the visible screen (dvh, with 100% as the fallback) rather than
    position: fixed — mobile browsers with a collapsing toolbar (Firefox for
    Android) lay fixed boxes out against the taller toolbar-hidden viewport.
-   The backdrop and detail panel live inside .page for the same reason.
+   The report sheet lives inside .screen for the same reason.
    touch-action: none means a drag on the app never pans the page, so
-   Firefox can't scroll it or slide its toolbar away; the detail panel is
+   Firefox can't scroll it or slide its toolbar away; the report sheet is
    its own scroll container, so it still scrolls, and taps still click. */
 .page {
   position: relative; width: 100%; height: 100%; height: 100dvh;
   touch-action: none;
-  overflow: hidden; overflow: clip; /* clip: the parked panel adds no scroll range */
+  overflow: hidden; overflow: clip;
   display: flex; align-items: center; justify-content: center;
 }
 
+/* The screen takes the colour of the day's illustration sky, so every
+   illustration (cream paper, teal chop, night storm) bleeds into the page. */
 .screen {
-  width: 100%; height: 100%; max-width: 720px;
+  position: relative; width: 100%; height: 100%;
   display: flex; flex-direction: column;
-  padding: 0 16px;
   overflow: hidden;
-  background: #fff;
-  position: relative;
+  background: var(--bg); color: var(--fg);
+  transition: background 0.6s var(--ease), color 0.6s var(--ease);
 }
-/* On anything wider than a phone, the app reads as a centered card rather
-   than stretching edge-to-edge — page background fills the rest. */
+/* On anything wider than a phone, the app reads as a phone-shaped card
+   in the middle of a neutral page, rather than stretching edge to edge. */
 @media (min-width: 720px) {
+  html, body { background: #e9e6df; }
   .screen {
-    height: 88%; max-height: 860px;
-    border-radius: 20px;
+    max-width: 430px; height: 92%; max-height: 900px;
+    border-radius: 36px; box-shadow: 0 20px 60px rgba(0,0,0,0.12);
   }
 }
 
-/* SKELETON — shown over the whole card on first load, shaped like the real
-   layout (header, illustration, hero text, day picker, button) so there's
-   no jarring resize when real content replaces it. */
+/* ───────── Top: spot, day, verdict, rating ───────── */
+.top {
+  flex-shrink: 0; position: relative; z-index: 2;
+  padding: calc(env(safe-area-inset-top) + 28px) 20px 0;
+  text-align: center;
+}
+.spot { font-family: 'Titan One', sans-serif; font-size: 15px; }
+.when { font-size: 13px; font-weight: 600; opacity: 0.6; margin-top: 2px; }
+.when .stale { color: #c8553d; opacity: 1; }
+.verdict {
+  font-family: 'Titan One', sans-serif;
+  font-size: clamp(44px, 14vw, 56px); line-height: 0.95;
+  margin-top: 16px; white-space: nowrap;
+}
+.rating {
+  display: inline-flex; align-items: baseline; gap: 2px; margin-top: 14px;
+  background: #fff; color: var(--ink); border-radius: 20px; padding: 8px 16px 6px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+}
+.rating b { font-family: 'Titan One', sans-serif; font-weight: 400; font-size: 40px; line-height: 1; }
+.rating small { font-size: 14px; font-weight: 700; color: var(--muted); }
+.rating.go b { color: var(--go-ink); }
+.rating.maybe b { color: var(--maybe-ink); }
+.rating.skip b { color: var(--skip-ink); }
+@media (max-height: 700px) {
+  .top { padding-top: calc(env(safe-area-inset-top) + 16px); }
+  .verdict { font-size: 44px; margin-top: 10px; }
+  .rating { margin-top: 10px; padding: 6px 14px 4px; }
+  .rating b { font-size: 32px; }
+}
+
+/* ───────── Illustration ───────── */
+/* Fills whatever height is left. The card overlaps its bottom edge, and its
+   top edge fades into the sky colour. Two layers cross-dissolve so there's
+   never a blank frame between days. */
+.art {
+  flex: 1; min-height: 0; position: relative;
+  margin-bottom: -64px;
+}
+.art img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 18%);
+  opacity: 0; transition: opacity 0.6s var(--ease);
+}
+.art img.on { opacity: 1; }
+
+/* ───────── The card ───────── */
+/* A fixed height, and every row in it always exists, so it never jumps when
+   you change days: only the words inside change. */
+.card {
+  flex-shrink: 0; position: relative; z-index: 3; height: 300px;
+  margin: 0 12px calc(env(safe-area-inset-bottom) + 12px);
+  background: #fff; color: var(--ink); border-radius: 32px; padding: 18px 20px 16px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.10);
+  display: flex; flex-direction: column;
+}
+.facts { display: grid; grid-template-columns: 1.35fr 1fr 0.8fr; gap: 8px; height: 40px; }
+.fact .k { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.fact .v { font-size: 15px; font-weight: 700; margin-top: 3px; white-space: nowrap; }
+.fact .v.none { color: var(--muted); font-weight: 500; }
+
+/* The hint row: next good day, a better day, or "best of the lot". */
+.hint {
+  margin-top: 12px; height: 42px; flex-shrink: 0; width: 100%;
+  display: flex; justify-content: space-between; align-items: center;
+  border: 0; text-align: left; border-radius: 14px; padding: 0 14px;
+  font-size: 14px; font-weight: 700; white-space: nowrap;
+  background: var(--go-soft); color: var(--go-ink); cursor: pointer;
+}
+.hint span { font-weight: 500; color: #4d8597; }
+.hint.flat { background: var(--tint); color: var(--muted); cursor: default; font-weight: 600; }
+.hint.best { background: var(--go-soft); color: var(--go-ink); cursor: default; }
+
+/* 10 days as score bars, so the fortnight reads at a glance. */
+.strip { display: grid; grid-template-columns: repeat(10, 1fr); margin: 8px -8px 0; }
+.d {
+  border: 0; background: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 6px 0 5px; border-radius: 14px;
+  transition: background 0.3s var(--ease), transform 0.15s var(--ease);
+}
+.d:active { transform: scale(0.94); }
+.d .bar-wrap { height: 32px; display: flex; align-items: flex-end; }
+.d .bar { width: 10px; border-radius: 5px; transition: height 0.4s var(--ease); }
+.bar.go { background: var(--go); } .bar.maybe { background: var(--maybe); } .bar.skip { background: var(--skip); }
+.d .n { font-size: 13px; font-weight: 800; }
+.d .l { font-size: 10px; font-weight: 600; color: var(--muted); }
+.d.sel { background: var(--tint); }
+.d.early .bar { opacity: 0.4; }
+.d.early .n, .d.early .l { color: #b8bcc0; }
+.early-row { display: grid; grid-template-columns: repeat(10, 1fr); margin: 2px -8px 0; height: 16px; }
+.early-row span {
+  text-align: center; border-top: 1.5px dashed #e1ded6; padding-top: 3px;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #b0b4b8;
+}
+.cta {
+  margin-top: auto; width: 100%; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--ink); color: #fff; padding: 16px; font-weight: 700; font-size: 15px;
+  transition: transform 0.15s var(--ease);
+}
+.cta:active { transform: scale(0.98); }
+
+.fade { transition: opacity 0.2s var(--ease); }
+.fade.out { opacity: 0; }
+
+/* ───────── Surf report sheet ───────── */
+.scrim {
+  position: absolute; inset: 0; z-index: 9; background: rgba(10,15,20,0.35);
+  opacity: 0; pointer-events: none; transition: opacity 0.4s var(--ease);
+}
+.sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; top: calc(env(safe-area-inset-top) + 48px); z-index: 10;
+  background: #fff; color: var(--ink); border-radius: 32px 32px 0 0;
+  transform: translateY(102%); transition: transform 0.5s var(--ease);
+  display: flex; flex-direction: column;
+}
+.screen.open .sheet { transform: none; }
+.screen.open .scrim { opacity: 1; pointer-events: auto; }
+.sh-head { padding: 22px 20px 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid var(--line); }
+.sh-head .t { font-family: 'Titan One', sans-serif; font-size: 26px; line-height: 1; }
+.sh-head .s { font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 6px; }
+.close {
+  flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--tint); font-size: 16px; color: var(--ink);
+}
+.sh-body {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 8px 20px calc(env(safe-area-inset-bottom) + 32px);
+  scrollbar-width: none;
+}
+.sh-body::-webkit-scrollbar { display: none; }
+.sec { padding: 18px 0; border-bottom: 1px solid var(--line); }
+.sec:last-child { border-bottom: 0; }
+.sec-k { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.sec-t { font-size: 17px; font-weight: 800; margin-top: 4px; }
+.sec-t span { color: var(--muted); font-weight: 500; }
+
+/* When to go: one bar per hour, the tide window shaded. */
+.hours { position: relative; display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 96px; margin-top: 14px; align-items: end; }
+.hours .win { position: absolute; top: -6px; bottom: -6px; background: var(--go-soft); border-radius: 10px; z-index: 0; }
+.hours .h { position: relative; z-index: 1; border-radius: 4px; }
+.hours .goline { position: absolute; left: 0; right: 0; border-top: 1.5px dashed #cfd4d8; z-index: 2; }
+.hours .goline span { position: absolute; right: 0; top: -16px; font-size: 10px; font-weight: 700; color: var(--muted); background: #fff; padding-left: 4px; }
+.hour-axis { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; margin-top: 8px; font-size: 10px; font-weight: 600; color: var(--muted); text-align: center; }
+.legend { display: flex; gap: 14px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+/* Why the score. */
+.factor { display: grid; grid-template-columns: 110px 1fr 40px; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; font-weight: 600; }
+.factor .val { color: var(--muted); font-weight: 500; }
+.factor .track { height: 8px; border-radius: 4px; background: var(--tint); overflow: hidden; }
+.factor .fill { height: 100%; border-radius: 4px; background: var(--go); }
+.factor .fill.neg { background: var(--bad); }
+.factor .pts { text-align: right; font-weight: 800; color: var(--go-ink); }
+.factor .pts.neg { color: var(--bad); }
+
+/* How big: three bars, from the shore out to the break. */
+.waves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; align-items: end; height: 130px; }
+.wave-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.wave-col .lbl { font-size: 14px; font-weight: 800; }
+.wave-col .m { font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+.wave-col .w { width: 100%; border-radius: 12px 12px 4px 4px; background: linear-gradient(to top, var(--go), #6cc3d8); }
+.wave-col .where { font-size: 11px; font-weight: 600; color: var(--muted); margin-top: 6px; }
+
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.tile { background: var(--tint); border-radius: 16px; padding: 12px 14px; }
+.tile .k { font-size: 11px; font-weight: 700; color: var(--muted); }
+.tile .v { font-size: 16px; font-weight: 800; margin-top: 3px; }
+.tile .v small { font-size: 12px; font-weight: 500; color: var(--muted); }
+
+/* ───────── Skeleton ───────── */
+/* Shown over the whole screen on first load, shaped like the real layout
+   (title, rating, art, card) so nothing jumps when the real content lands. */
 .skeleton {
   position: absolute; inset: 0; z-index: 20;
-  display: flex; flex-direction: column;
-  padding: 0 16px;
-  background: #fff;
-  transition: opacity 0.4s var(--ease-smooth);
+  display: flex; flex-direction: column; align-items: center;
+  padding-top: calc(env(safe-area-inset-top) + 28px);
+  background: #fbe4bd;
+  transition: opacity 0.4s var(--ease);
 }
 .skeleton.hide { opacity: 0; pointer-events: none; }
-.skel-header {
-  display: flex; justify-content: space-between;
-  padding: 20px 0;
-}
-.skel-illus {
-  flex: 1; min-height: 0;
-  margin: 0 -16px;
-  position: relative;
-  background: #e4e4e4;
-}
-.skel-illus .skel {
-  background: #cfcfcf;
-}
-.skel-illus .shimmer {
-  background: linear-gradient(100deg, #cfcfcf 30%, #dedede 50%, #cfcfcf 70%);
-  background-size: 200% 100%;
-}
-.skel-hero {
-  position: absolute; left: 16px; right: 16px; bottom: 22px;
-  display: flex; flex-direction: column; gap: 12px;
-}
-.skel-week {
-  flex-shrink: 0;
-  display: flex; gap: 6px;
-  padding: 22px 4px;
-}
-.skel-chip { flex: 1; height: 44px; border-radius: 10px; }
-.skel-button-row {
-  flex-shrink: 0; padding: 16px 0;
-  display: flex; justify-content: center;
-}
-.skel {
-  border-radius: 4px;
-  background: #eee;
-}
+.skel { border-radius: 8px; background: #f1d6a8; }
 .shimmer {
-  background: linear-gradient(100deg, #eee 30%, #f6f6f6 50%, #eee 70%);
+  background: linear-gradient(100deg, #f1d6a8 30%, #f7e2bd 50%, #f1d6a8 70%);
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
 }
-@keyframes shimmer {
-  0% { background-position: 150% 0; }
-  100% { background-position: -50% 0; }
+@keyframes shimmer { 0% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
+.skel-card {
+  margin: auto 12px calc(env(safe-area-inset-bottom) + 12px); align-self: stretch;
+  height: 300px; border-radius: 32px; background: #fff;
+  padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
 }
-
-/* Header sits on top of the illustration now, not in its own white strip —
-   horizontally aligned on one baseline with the rest of the overlay, with
-   its own scrim (matches the bottom overlay's treatment) for legibility. */
-.header {
-  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 18px 16px 24px;
-  background: linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.35) 65%, rgba(0,0,0,0) 100%);
-}
-.header-right { display: flex; flex-direction: column; align-items: flex-end; }
-.header-spot { font-family: 'Titan One', sans-serif; font-size: 15px; color: #fff; }
-.header-date { font-size: 16px; font-weight: 400; color: rgba(255,255,255,0.85); }
-.header-updated { font-size: 10px; color: rgba(255,255,255,0.6); display: block; text-align: right; margin-top: 1px; }
-.header-updated.stale { color: #ffb37a; }
-
-.illus-zone {
-  flex: 1; min-height: 0;
-  display: flex; align-items: center; justify-content: center;
-  margin: 0 -16px; overflow: hidden; position: relative;
-}
-/* Two stacked layers cross-dissolve directly into each other — the old
-   illustration fades out while the new one fades in over it, so there's
-   never a blank beat between them like a hide-then-show swap would have. */
-.illus-art {
-  position: absolute; inset: 0;
-  opacity: 0; z-index: 1;
-  transition: opacity 0.6s var(--ease-smooth);
-}
-.illus-art.front { opacity: 1; z-index: 2; }
-.illus-art svg { width: 100%; height: 100%; display: block; }
-.illus-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.illus-loading {
-  width: 100%; height: 100%; background: #f5f0e8;
-  display: flex; align-items: center; justify-content: center;
-  color: #bbb; font-size: 11px; font-weight: 500;
-  letter-spacing: 0.08em; text-transform: uppercase;
-}
-
-/* Hero text sits on top of the illustration, anchored to its bottom edge.
-   Fixed height regardless of copy length, so the illustration crop point
-   never shifts between a short verdict ("Go surf.") and a long one. A
-   strong scrim (independent of the art's own colors) keeps it legible
-   whether the illustration underneath is pale cream or near-black. */
-.hero-overlay {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
-  height: 190px; padding: 0 16px 22px;
-  display: flex; flex-direction: column; justify-content: flex-end;
-  background: linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.75) 40%, rgba(0,0,0,0.25) 75%, rgba(0,0,0,0) 100%);
-}
-.hero-verdict {
-  font-family: 'Titan One', sans-serif;
-  font-size: clamp(36px, 10vw, 54px);
-  line-height: 0.95;
-  letter-spacing: -0.01em; color: #fff;
-  text-shadow: 0 2px 16px rgba(0,0,0,0.2);
-  transition: opacity 0.6s var(--ease-smooth) 0.04s;
-  will-change: opacity;
-}
-.hero-verdict.skip { color: rgba(255,255,255,0.7); }
-
-/* Score chip sits on the verdict's baseline, so the word stays the headline
-   and the number reads as its footnote. */
-.hero-verdict-row { display: flex; align-items: flex-end; gap: 10px; }
-.hero-score {
-  flex-shrink: 0; margin-bottom: 4px;
-  padding: 4px 8px; border-radius: 8px;
-  background: rgba(255,255,255,0.95);
-  font-size: 15px; font-weight: 700; color: #0a0a0a;
-  transition: opacity 0.6s var(--ease-smooth) 0.04s;
-  will-change: opacity;
-}
-.hero-score span { font-weight: 400; color: #999; font-size: 12px; }
-.hero-score.go { color: #1a6b3a; }
-.hero-score.skip { background: rgba(255,255,255,0.7); }
-.hero-score:empty { display: none; }
-
-.hero-tide {
-  align-self: flex-start;
-  display: inline-flex; align-items: center; gap: 6px;
-  margin-top: 12px; padding: 6px 12px;
-  background: #2b2be5;
-  border-radius: 8px;
-  font-size: 14px; font-weight: 700; color: #fff;
-  letter-spacing: -0.01em;
-  transition: opacity 0.6s var(--ease-smooth) 0.1s;
-  will-change: opacity;
-}
-.hero-tide:empty { display: none; }
-
-.hero-sub {
-  font-size: 15px; font-weight: 400; color: rgba(255,255,255,0.9);
-  line-height: 1.45; margin-top: 12px;
-  max-width: 300px;
-  transition: opacity 0.6s var(--ease-smooth) 0.16s;
-  will-change: opacity;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
-}
-.illus-zone.switching .hero-verdict,
-.illus-zone.switching .hero-score,
-.illus-zone.switching .hero-tide,
-.illus-zone.switching .hero-sub {
-  opacity: 0;
-  transition-delay: 0s; /* fade out immediately with the background; only fading in is staggered */
-}
-.hero-sub strong { font-weight: 600; color: #fff; }
-.hero-sub .go    { color: #a8d5a2; font-weight: 600; }
-.hero-sub .warn  { color: #ffb37a; font-weight: 500; }
-
-/* WEEK STRIP — a segmented control: one gray track, one white pill that
-   slides to whichever day is active. Reads as a single interactive control
-   rather than seven separate buttons, which is what a plain text row failed
-   to communicate. */
-.week {
-  flex-shrink: 0;
-  padding: 18px 0 0;
-}
-.week-track {
-  position: relative;
-  display: flex;
-  background: #f0f0f0;
-  border-radius: 14px;
-  padding: 4px;
-}
-.week-indicator {
-  position: absolute; top: 4px; bottom: 4px; left: 4px;
-  width: calc((100% - 8px) / 7);
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.1);
-  transition: transform 0.4s var(--ease-spring);
-  z-index: 1;
-}
-.week-days {
-  position: relative; z-index: 2;
-  display: flex; width: 100%;
-}
-.day-btn {
-  flex: 1; min-width: 0;
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  background: none; border: none; cursor: pointer;
-  padding: 8px 2px 7px; border-radius: 10px;
-  -webkit-tap-highlight-color: transparent;
-  transform: scale(1);
-  transition: transform 0.15s var(--ease-smooth);
-}
-.day-btn:active { transform: scale(0.94); }
-.day-label {
-  font-size: 12px; font-weight: 700; color: #8a8a8a;
-  transition: color 0.25s var(--ease-smooth), font-weight 0.25s var(--ease-smooth);
-  letter-spacing: 0.01em;
-}
-.day-btn.active .day-label { color: #0a0a0a; font-weight: 800; }
-.day-status {
-  font-size: 9px; font-weight: 600; color: #aaa;
-  letter-spacing: 0.01em;
-  transition: color 0.2s;
-  white-space: nowrap;
-}
-.day-btn.active .day-status { color: #7a7a7a; }
-.day-dot {
-  width: 6px; height: 6px; border-radius: 50%;
-  margin-top: 1px;
-  transition: background 0.2s;
-}
-.dot-go    { background: #1a6b3a; }
-.dot-plan  { background: #c8dfc8; }
-.dot-skip  { background: #e8e8e8; }
-
-/* BOTTOM */
-.bottom-row {
-  flex-shrink: 0; padding: 16px 0;
-  display: flex; justify-content: center;
-}
-.detail-btn {
-  display: flex; align-items: center; gap: 7px;
-  background: #f5f5f5; border: none; cursor: pointer;
-  border-radius: 100px; padding: 10px 22px;
-  font-family: 'Titan One', sans-serif;
-  font-size: 13px; color: #555;
-  -webkit-tap-highlight-color: transparent;
-  transform: scale(1);
-  transition: background 0.2s var(--ease-smooth), transform 0.25s var(--ease-smooth);
-}
-.detail-btn:active { background: #ebebeb; transform: scale(0.96); }
-.detail-btn .arrow { transition: transform 0.4s var(--ease-spring); display: inline-block; font-size: 14px; }
-.detail-btn.open .arrow { transform: rotate(180deg); }
-
-/* BACKDROP */
-.backdrop {
-  position: absolute; inset: 0;
-  background: rgba(0,0,0,0.18);
-  z-index: 40; opacity: 0; pointer-events: none;
-  transition: opacity 0.35s var(--ease-smooth);
-}
-.backdrop.open { opacity: 1; pointer-events: all; }
-
-/* DETAIL PANEL — same max-width and horizontal centering as .screen, so it
-   reads as part of the same card instead of a full-viewport sheet */
-.detail-panel {
-  position: absolute; bottom: 0; left: 50%; top: auto;
-  width: 100%; max-width: 720px;
-  background: #fff; border-radius: 24px 24px 0 0;
-  box-shadow: 0 -2px 40px rgba(0,0,0,0.10);
-  padding: 0 16px 48px; z-index: 50;
-  transform: translate(-50%, 100%);
-  transition: transform 0.38s cubic-bezier(0.32,0.72,0,1);
-  max-height: 84%; overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.detail-panel.open { transform: translate(-50%, 0); }
-.det-close-row {
-  display: flex; justify-content: center;
-  padding: 14px 0 22px;
-}
-
-.det-eyebrow { font-size: 11px; color: #bbb; font-weight: 500; margin-bottom: 4px; }
-.det-headline {
-  font-family: 'Titan One', sans-serif;
-  font-size: 24px; letter-spacing: -0.01em;
-  color: #0a0a0a; line-height: 1.15; margin-bottom: 22px;
-}
-
-/* SCORE CARD — the day's score against the Go surf line, plus what each
-   factor in the scoring formula contributed at the headline hour */
-.score-card { background: #f7f7f7; border-radius: 12px; padding: 14px; margin-bottom: 22px; }
-.score-top { display: flex; justify-content: space-between; align-items: baseline; }
-.score-top .sk { color: #888; }
-.score-num { font-size: 20px; font-weight: 700; color: #0a0a0a; }
-.score-num.go { color: #1a6b3a; }
-.score-num span { font-size: 12px; font-weight: 400; color: #aaa; }
-.score-bar { position: relative; height: 8px; background: #e6e6e6; border-radius: 4px; margin: 10px 0 4px; }
-.score-fill { height: 100%; border-radius: 4px; background: #9fc59f; }
-.score-fill.go { background: #1a6b3a; }
-.score-line { position: absolute; top: -3px; width: 2px; height: 14px; background: #0a0a0a; border-radius: 1px; }
-.score-line-lbl { position: relative; height: 14px; font-size: 10px; color: #888; margin-bottom: 10px; }
-.score-line-lbl span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-.factor { display: grid; grid-template-columns: 1fr 64px 36px; align-items: center; gap: 10px; padding: 5px 0; font-size: 12px; color: #555; }
-.factor-bar { height: 5px; background: #e6e6e6; border-radius: 3px; overflow: hidden; }
-.factor-bar div { height: 100%; border-radius: 3px; background: #1a6b3a; }
-.factor-bar.neg div { background: #c4572a; }
-.factor-pts { text-align: right; font-weight: 600; color: #1a6b3a; }
-.factor-pts.neg { color: #c4572a; }
-
-/* WAVE VIZ */
-.wave-row { display: flex; align-items: flex-end; gap: 10px; height: 96px; margin-bottom: 22px; }
-.surfer-col { display: flex; align-items: flex-end; flex-shrink: 0; padding-bottom: 19px; font-size: 18px; }
-.wc { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
-.wc-lbl { font-size: 11px; font-weight: 600; color: #333; text-align: center; line-height: 1.2; margin-bottom: 4px; }
-.wc-m { font-size: 10px; color: #bbb; font-weight: 400; }
-.wb { width: 100%; border-radius: 6px 6px 0 0; }
-.wb-n { background: linear-gradient(180deg,#c5e3ff,#90caf9); }
-.wb-m { background: linear-gradient(180deg,#74bef8,#42a5f5); }
-.wb-o { background: linear-gradient(180deg,#3482d4,#1565c0); }
-.wc-d { font-size: 10px; color: #bbb; margin-top: 5px; text-align: center; }
-
-/* CONDITIONS STRIP */
-.cond-label { font-size: 11px; color: #bbb; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 8px; }
-.strip { display: flex; gap: 3px; height: 10px; border-radius: 6px; }
-.ss { flex: 1; border-radius: 3px; }
-.strip-times { display: flex; margin-top: 5px; }
-.st { flex: 1; font-size: 9px; color: #ccc; text-align: center; font-weight: 500; }
-.st.show { color: #aaa; }
-.strip-note { font-size: 12px; color: #1a6b3a; font-weight: 600; margin-top: 8px; }
-.strip-note span { color: #88c4a0; font-weight: 400; }
-.strip-note.muted { color: #bbb; }
-
-/* STAT ROWS */
-.stat-rows { margin-top: 20px; }
-.stat-row {
-  display: flex; justify-content: space-between; align-items: baseline;
-  padding: 12px 0; border-bottom: 1px solid #f5f5f5;
-}
-.stat-row:last-child { border-bottom: none; }
-.sk { font-size: 13px; color: #aaa; }
-.sv { font-size: 14px; font-weight: 700; color: #0a0a0a; }
-.sv.go   { color: #1a6b3a; }
-.sv.warn { color: #b84400; }
-.sv.big  { color: #b84400; }
+.skel-card .skel { background: #eee; }
+.skel-card .shimmer { background: linear-gradient(100deg, #eee 30%, #f6f6f6 50%, #eee 70%); background-size: 200% 100%; }
 </style>
 </head>
 <body>
 
 <div class="page">
-<div class="screen">
-  <div class="skeleton" id="skeleton">
-    <div class="skel-header">
-      <div class="skel shimmer" style="width:90px;height:14px;"></div>
-      <div class="skel shimmer" style="width:70px;height:14px;"></div>
-    </div>
-    <div class="skel-illus">
-      <div class="skel-hero">
-        <div class="skel shimmer" style="width:58%;height:46px;border-radius:8px;"></div>
-        <div class="skel shimmer" style="width:150px;height:28px;border-radius:8px;"></div>
-        <div class="skel shimmer" style="width:88%;height:14px;"></div>
-        <div class="skel shimmer" style="width:60%;height:14px;"></div>
-      </div>
-    </div>
-    <div class="skel-week">
-      <div class="skel shimmer skel-chip"></div>
-      <div class="skel shimmer skel-chip"></div>
-      <div class="skel shimmer skel-chip"></div>
-      <div class="skel shimmer skel-chip"></div>
-      <div class="skel shimmer skel-chip"></div>
-      <div class="skel shimmer skel-chip"></div>
-      <div class="skel shimmer skel-chip"></div>
-    </div>
-    <div class="skel-button-row">
-      <div class="skel shimmer" style="width:140px;height:40px;border-radius:100px;"></div>
+<div class="screen" id="screen">
+  <div class="skeleton" id="skeleton" aria-hidden="true">
+    <div class="skel shimmer" style="width:90px;height:16px;"></div>
+    <div class="skel shimmer" style="width:130px;height:12px;margin-top:6px;"></div>
+    <div class="skel shimmer" style="width:220px;height:50px;margin-top:16px;border-radius:12px;"></div>
+    <div class="skel shimmer" style="width:96px;height:52px;margin-top:14px;border-radius:20px;"></div>
+    <div class="skel-card">
+      <div class="skel shimmer" style="height:40px;"></div>
+      <div class="skel shimmer" style="height:42px;border-radius:14px;"></div>
+      <div class="skel shimmer" style="height:70px;"></div>
+      <div class="skel shimmer" style="height:52px;border-radius:999px;margin-top:auto;"></div>
     </div>
   </div>
-  <div class="header">
-    <span class="header-spot">Takwa Bay</span>
-    <span class="header-right">
-      <span class="header-date" id="hdr-date"></span>
-      <span class="header-updated" id="header-updated"></span>
-    </span>
-  </div>
-  <div class="illus-zone" id="illus-zone">
-    <div class="illus-art front" id="illus-art-a"></div>
-    <div class="illus-art" id="illus-art-b"></div>
-    <div class="hero-overlay">
-      <div class="hero-verdict-row">
-        <div class="hero-verdict" id="hero-verdict"></div>
-        <div class="hero-score" id="hero-score"></div>
-      </div>
-      <div class="hero-tide" id="hero-tide"></div>
-      <div class="hero-sub" id="hero-sub"></div>
-    </div>
-  </div>
-  <div class="week">
-    <div class="week-track">
-      <div class="week-indicator" id="week-indicator"></div>
-      <div class="week-days" id="week-days"></div>
-    </div>
-  </div>
-  <div class="bottom-row">
-    <button class="detail-btn" id="detail-btn" onclick="toggleDetail()">
-      Surf report <span class="arrow">↑</span>
-    </button>
-  </div>
+
+  <header class="top" id="top"></header>
+  <div class="art" id="art"></div>
+  <section class="card" id="card" aria-label="Forecast details">
+    <div class="fade" id="card-text"></div>
+    <div class="strip" id="strip" role="group" aria-label="Choose a day"></div>
+    <div class="early-row" id="early-row"></div>
+    <button class="cta" id="cta" onclick="openReport()">Full surf report</button>
+  </section>
+
+  <div class="scrim" id="scrim" onclick="closeReport()"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" aria-hidden="true"></div>
 </div>
-
-<div class="backdrop" id="backdrop" onclick="closeDetail()"></div>
-
-<div class="detail-panel" id="detail-panel">
-  <div class="det-close-row">
-    <button class="detail-btn" onclick="closeDetail()">Close <span class="arrow">↓</span></button>
-  </div>
-  <div id="det-content"></div>
-</div>
-
 </div>
 
 <script>
-// FALLBACK_DAYS is only used if data/forecast.json (produced by
-// scripts/fetch-forecast.mjs on a schedule) is unavailable — see
-// loadForecast() below. Real days are generated from real numbers via
-// describeDay(); this hand-written set is a static safety net only.
-const FALLBACK_DAYS = [
-  {
-    day:'Tue', date:'Tue 9 Sep',
-    call:'SKIP',
-    verdict:'Too big today.',
-    sub:'1.8m swell sounds good but it\'s <span class="warn">too large for Takwa</span> and the wind is cross-shore all day. Skip it — Lighthouse might handle it better.',
-    detailHead:'Big swell, wrong wind.',
-    swell:{type:'Groundswell',period:13,height:1.8,wind:15.2,condition:'Choppy'},
-    tide:{ht:'2:08pm',window:'12:38pm – 2:38pm',start:12.63,end:14.63},
-    wave:{near:{label:'Waist',m:'0.8m',h:40},mid:{label:'Head',m:'1.4m',h:76},outer:{label:'2× overhead',m:'2.4m',h:96}},
-    scores:{7:38,8:38,9:40,10:40,11:40,12:42,13:42,14:40,15:38,16:36,17:32,18:28},
-    illus:'too_big'
-  },
-  {
-    day:'Wed', date:'Wed 10 Sep',
-    call:'WORTH PLANNING',
-    verdict:'Maybe.',
-    sub:'Swell drops to a more manageable size. <span class="go">Get there by 1:00pm</span> — tide window opens at 1:03pm as the swell cleans up.',
-    detailHead:'Swell settling down.',
-    swell:{type:'Groundswell',period:11,height:1.2,wind:11.0,condition:'Clean'},
-    tide:{ht:'2:33pm',window:'1:03pm – 3:03pm',start:13.05,end:15.05},
-    wave:{near:{label:'Knee',m:'0.5m',h:30},mid:{label:'Chest',m:'0.9m',h:58},outer:{label:'Head',m:'1.2m',h:80}},
-    scores:{7:50,8:52,9:54,10:54,11:54,12:55,13:60,14:60,15:55,16:48,17:40,18:32},
-    illus:'go_clean'
-  },
-  {
-    day:'Thu', date:'Thu 11 Sep',
-    call:'GO NOW',
-    verdict:'Go surf.',
-    sub:'<span class="go">Best day of the week.</span> Swell at 1.0m with a long 11s period. Light wind, clean faces. Be at Takwa by 1:30pm.',
-    detailHead:'Clean, organised swell.',
-    swell:{type:'Groundswell',period:11,height:1.0,wind:8.0,condition:'Clean'},
-    tide:{ht:'3:08pm',window:'1:38pm – 3:38pm',start:13.63,end:15.63},
-    wave:{near:{label:'Knee',m:'0.4m',h:26},mid:{label:'Waist',m:'0.7m',h:48},outer:{label:'Chest',m:'1.0m',h:68}},
-    scores:{7:55,8:56,9:58,10:58,11:60,12:62,13:65,14:65,15:62,16:55,17:44,18:34},
-    illus:'go_big'
-  },
-  {
-    day:'Fri', date:'Fri 12 Sep',
-    call:'WORTH PLANNING',
-    verdict:'Maybe.',
-    sub:'Swell drops to waist high. Okay session if you can make it out in the afternoon — <span class="warn">tide window runs late, 2:08pm to 4:08pm.</span>',
-    detailHead:'Smaller but still surfable.',
-    swell:{type:'Groundswell',period:9,height:0.85,wind:12.5,condition:'Clean'},
-    tide:{ht:'3:38pm',window:'2:08pm – 4:08pm',start:14.13,end:16.13},
-    wave:{near:{label:'Ankle',m:'0.3m',h:18},mid:{label:'Knee',m:'0.6m',h:38},outer:{label:'Waist',m:'0.9m',h:58}},
-    scores:{7:48,8:48,9:50,10:50,11:52,12:52,13:54,14:55,15:55,16:50,17:42,18:32},
-    illus:'maybe'
-  },
-  {
-    day:'Sat', date:'Sat 13 Sep',
-    call:'WORTH PLANNING',
-    verdict:'Maybe.',
-    sub:'Decent weekend session if you go early. <span class="warn">Wind picks up through the day</span> — morning is your best shot before it gets choppy.',
-    detailHead:'Morning is the window.',
-    swell:{type:'Groundswell',period:8,height:0.9,wind:14.0,condition:'Clean'},
-    tide:{ht:'4:13pm',window:'2:43pm – 4:43pm',start:14.72,end:16.72},
-    wave:{near:{label:'Ankle',m:'0.4m',h:22},mid:{label:'Knee',m:'0.6m',h:40},outer:{label:'Waist',m:'0.9m',h:58}},
-    scores:{7:58,8:58,9:58,10:56,11:54,12:52,13:50,14:50,15:50,16:46,17:40,18:32},
-    illus:'maybe'
-  },
-  {
-    day:'Sun', date:'Sun 14 Sep',
-    call:'MARGINAL',
-    verdict:'Iffy.',
-    sub:'Wind chop taking over. <span class="warn">Surface will be messy all day.</span> Only worth it if you\'re happy bouncing around in rough water.',
-    detailHead:'Choppy, not clean.',
-    swell:{type:'Wind chop',period:6.5,height:0.85,wind:19.0,condition:'Choppy'},
-    tide:{ht:'4:48pm',window:'3:18pm – 5:18pm',start:15.3,end:17.3},
-    wave:null,
-    scores:{7:36,8:36,9:38,10:38,11:38,12:38,13:40,14:40,15:40,16:38,17:34,18:28},
-    illus:'choppy'
-  },
-  {
-    day:'Mon', date:'Mon 15 Sep',
-    call:'SKIP',
-    verdict:'Stay home.',
-    sub:'Nothing worth paddling out for. <span class="warn">Wind chop, small swell.</span> Save it for later in the week.',
-    detailHead:'Not worth it.',
-    swell:{type:'Wind chop',period:5.8,height:0.7,wind:17.0,condition:'Choppy'},
-    tide:{ht:'5:22pm',window:'3:52pm – 5:52pm',start:15.87,end:17.87},
-    wave:null,
-    scores:{7:30,8:30,9:32,10:32,11:32,12:32,13:34,14:34,15:34,16:32,17:28,18:22},
-    illus:'flat'
-  }
-];
+// Only used if data/forecast.json (written every 4 hours by
+// scripts/fetch-forecast.mjs) can't be loaded: an old real forecast, so the
+// page still shows something. It's labelled "Preview data" when in use.
+const FALLBACK = {"forecast":[{"date":"Sat Sep 12","label":"Today","day":"Sat","call":"MARGINAL","avg":44,"swell":{"type":"Wind chop","period":8,"height":0.9,"wind":13,"condition":"Clean"},"tide":{"ht":"6:11pm","window":"4:41pm \u2013 6:41pm","start":16.68,"end":18.68},"wave":{"near":{"label":"Knee","m":"0.36m","h":24},"mid":{"label":"Waist","m":"0.63m","h":43},"outer":{"label":"Chest","m":"0.9m","h":61}},"scores":{"7":53,"8":52,"9":55,"10":52,"11":52,"12":52,"13":51,"14":49,"15":48,"16":43,"17":44,"18":44},"detail":{"dir":"SSW","score":"44/100","temp":"26\u00b0C","crowd":"High"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Sun Sep 13","label":"Tomorrow","day":"Sun","call":"WORTH PLANNING","avg":53,"swell":{"type":"Groundswell","period":10.3,"height":1,"wind":12,"condition":"Clean"},"tide":{"ht":"6:47pm","window":"5:17pm \u2013 7:17pm","start":17.28,"end":19.28},"wave":{"near":{"label":"Knee","m":"0.4m","h":27},"mid":{"label":"Waist","m":"0.7m","h":48},"outer":{"label":"Chest","m":"1.0m","h":68}},"scores":{"7":59,"8":60,"9":62,"10":62,"11":59,"12":60,"13":58,"14":54,"15":52,"16":53,"17":53,"18":53},"detail":{"dir":"SSW","score":"53/100","temp":"27\u00b0C","crowd":"High"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Mon Sep 14","label":"Monday","day":"Mon","call":"WORTH PLANNING","avg":58,"swell":{"type":"Groundswell","period":11.1,"height":1.1,"wind":11,"condition":"Clean"},"tide":{"ht":"7:22pm","window":"5:52pm \u2013 7:52pm","start":17.87,"end":19.87},"wave":{"near":{"label":"Knee","m":"0.44m","h":30},"mid":{"label":"Waist","m":"0.77m","h":52},"outer":{"label":"Chest","m":"1.1m","h":75}},"scores":{"7":66,"8":68,"9":72,"10":73,"11":68,"12":64,"13":62,"14":60,"15":58,"16":56,"17":57,"18":59},"detail":{"dir":"SSW","score":"58/100","temp":"27\u00b0C","crowd":"Low"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Tue Sep 15","label":"Tuesday","day":"Tue","call":"GO NOW","avg":73,"swell":{"type":"Groundswell","period":11.7,"height":1.2,"wind":6,"condition":"Clean"},"tide":{"ht":"7:29am","window":"5:59am \u2013 7:59am","start":5.98,"end":7.98},"wave":{"near":{"label":"Knee","m":"0.48m","h":33},"mid":{"label":"Waist","m":"0.84m","h":57},"outer":{"label":"Head","m":"1.2m","h":82}},"scores":{"7":73,"8":72,"9":70,"10":68,"11":64,"12":61,"13":59,"14":57,"15":57,"16":57,"17":58,"18":59},"detail":{"dir":"SSW","score":"73/100","temp":"28\u00b0C","crowd":"Low"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Wed Sep 16","label":"Wednesday","day":"Wed","call":"GO NOW","avg":75,"swell":{"type":"Groundswell","period":10.8,"height":1.4,"wind":6,"condition":"Clean"},"tide":{"ht":"7:57am","window":"6:27am \u2013 8:27am","start":6.45,"end":8.45},"wave":{"near":{"label":"Waist","m":"0.56m","h":38},"mid":{"label":"Chest","m":"0.98m","h":67},"outer":{"label":"Head","m":"1.4m","h":95}},"scores":{"7":75,"8":74,"9":69,"10":64,"11":62,"12":61,"13":59,"14":58,"15":56,"16":56,"17":56,"18":58},"detail":{"dir":"SSW","score":"75/100","temp":"28\u00b0C","crowd":"Low"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Thu Sep 17","label":"Thursday","day":"Thu","call":"GO NOW","avg":60,"swell":{"type":"Groundswell","period":8.9,"height":1.3,"wind":11,"condition":"Clean"},"tide":{"ht":"8:28am","window":"6:58am \u2013 8:58am","start":6.97,"end":8.97},"wave":{"near":{"label":"Knee","m":"0.52m","h":35},"mid":{"label":"Chest","m":"0.91m","h":62},"outer":{"label":"Head","m":"1.3m","h":88}},"scores":{"7":59,"8":60,"9":60,"10":59,"11":55,"12":51,"13":47,"14":46,"15":45,"16":46,"17":46,"18":48},"detail":{"dir":"SSW","score":"60/100","temp":"28\u00b0C","crowd":"Low"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Fri Sep 18","label":"Friday","day":"Fri","call":"WORTH PLANNING","avg":54,"swell":{"type":"Wind chop","period":7.5,"height":1.2,"wind":10,"condition":"Clean"},"tide":{"ht":"9:05am","window":"7:35am \u2013 9:35am","start":7.58,"end":9.58},"wave":{"near":{"label":"Knee","m":"0.48m","h":33},"mid":{"label":"Waist","m":"0.84m","h":57},"outer":{"label":"Head","m":"1.2m","h":82}},"scores":{"7":54,"8":54,"9":53,"10":51,"11":47,"12":44,"13":41,"14":40,"15":40,"16":39,"17":40,"18":40},"detail":{"dir":"SSW","score":"54/100","temp":"27\u00b0C","crowd":"Medium"},"rain":{"beach":"Heavy","home":"Heavy"}}]};
 
-// Real illustrations — all 8 are the textured riso/screen-print raster art
-// (compressed to WebP, ~85-340KB each; see assets/conditions/raster/ for the
-// uncompressed originals and PROMPTS.md for how they were generated). One
-// per real category the pipeline can actually produce — "Go to Lighthouse
-// instead" was dropped since it'd need a second location's data we don't fetch.
-const ILLUS_SOURCES = {
-  go_big:    { type: 'img', src: 'assets/conditions/go-now-big-swell.webp' },
-  go_clean:  { type: 'img', src: 'assets/conditions/go-now-dawn-patrol.webp' },
-  maybe:     { type: 'img', src: 'assets/conditions/worth-planning-small-rideable.webp' },
-  choppy:    { type: 'img', src: 'assets/conditions/marginal-wind-chop.webp' },
-  flat:      { type: 'img', src: 'assets/conditions/skip-flat.webp' },
-  stormy:    { type: 'img', src: 'assets/conditions/skip-stormy.webp' },
-  too_big:   { type: 'img', src: 'assets/conditions/too-big-oversized-swell.webp' },
-  too_small: { type: 'img', src: 'assets/conditions/too-small.webp' },
+// One illustration per call the pipeline can produce (scripts/fetch-forecast.mjs classifyDay).
+const ART = {
+  'GO NOW': 'go-now-big-swell',
+  'DAWN PATROL': 'go-now-dawn-patrol',
+  'WORTH PLANNING': 'worth-planning-small-rideable',
+  'MARGINAL': 'marginal-wind-chop',
+  'TOO BIG': 'too-big-oversized-swell',
+  'TOO SMALL': 'too-small',
+  'SKIP: FLAT': 'skip-flat',
+  'SKIP: STORMY': 'skip-stormy',
+};
+// The average colour along the top edge of each illustration (its "sky").
+// The page takes this colour so the art blends in with no visible edge.
+const SKY = {
+  'go-now-big-swell': '#fbe4bd',
+  'go-now-dawn-patrol': '#fbe4bd',
+  'worth-planning-small-rideable': '#fde7c0',
+  'marginal-wind-chop': '#61aeac',
+  'too-big-oversized-swell': '#fce4ba',
+  'too-small': '#fce5b9',
+  'skip-flat': '#7ca5a0',
+  'skip-stormy': '#15252f',
+};
+const DARK_SKY = new Set(['skip-stormy']);
+
+const VERDICT = {
+  'GO NOW': 'Go surf.',
+  'DAWN PATROL': 'Go early.',
+  'WORTH PLANNING': 'Maybe.',
+  'MARGINAL': 'Iffy.',
+  'TOO BIG': 'Too big.',
+  'TOO SMALL': 'Too small.',
+  'SKIP: FLAT': 'Stay home.',
+  'SKIP: STORMY': 'Stay home.',
+};
+const REPORT_HEAD = {
+  'GO NOW': 'Clean, organised swell.',
+  'DAWN PATROL': 'Good early, fades fast.',
+  'WORTH PLANNING': 'Small but rideable.',
+  'MARGINAL': 'Choppy, not clean.',
+  'TOO BIG': 'Big swell, sit this one out.',
+  'TOO SMALL': 'Too small to ride.',
+  'SKIP: FLAT': 'Flat and quiet.',
+  'SKIP: STORMY': 'Stormy, skip it.',
 };
 
-// Maps the pipeline's `call` values (scripts/fetch-forecast.mjs classifyDay)
-// to the illustration keys above.
-const CALL_TO_ILLUS = {
-  'GO NOW': 'go_big',
-  'DAWN PATROL': 'go_clean',
-  'WORTH PLANNING': 'maybe',
-  'MARGINAL': 'choppy',
-  'TOO BIG': 'too_big',
-  'TOO SMALL': 'too_small',
-  'SKIP: FLAT': 'flat',
-  'SKIP: STORMY': 'stormy',
-};
+const GO_SURF_SCORE = 55; // keep in sync with deriveCall() in scripts/fetch-forecast.mjs
+const EARLY_LOOK_FROM = 7; // days 8 onward are further out, so less reliable
 
-// Verdict/sub-copy/panel-headline are generated from real numbers instead of
-// hand-written per day — the pipeline only produces structured data, not prose.
-function describeDay(raw) {
-  const { call, swell, tide } = raw;
-  switch (call) {
-    case 'GO NOW':
-      return {
-        verdict: 'Go surf.',
-        sub: `<span class="go">${raw.avg >= 65 ? 'Best window this week.' : 'Good window today.'}</span> ${swell.height}m swell at ${swell.period}s, ${swell.wind}km/h wind.`,
-        detailHead: 'Clean, organised swell.',
-      };
-    case 'DAWN PATROL':
-      return {
-        verdict: 'Dawn patrol only.',
-        sub: `Good early — <span class="warn">fades by afternoon.</span> ${swell.height}m swell, best right at sunrise.`,
-        detailHead: 'Good early, fades fast.',
-      };
-    case 'WORTH PLANNING':
-      return {
-        verdict: 'Maybe.',
-        sub: `${swell.height}m swell, ${swell.period}s period. Small but rideable if the wind cooperates.`,
-        detailHead: 'Worth checking conditions.',
-      };
-    case 'MARGINAL':
-      return {
-        verdict: 'Iffy.',
-        sub: `<span class="warn">Wind chop taking over</span> — ${swell.wind}km/h wind, ${swell.height}m swell. Rough if you paddle out.`,
-        detailHead: 'Choppy, not clean.',
-      };
-    case 'TOO BIG':
-      return {
-        verdict: 'Too big today.',
-        sub: `${swell.height}m swell is <span class="warn">too large for Takwa</span>. Beautiful to watch, not to paddle out in here.`,
-        detailHead: 'Big swell, sit this one out.',
-      };
-    case 'TOO SMALL':
-      return {
-        verdict: 'Nothing to ride.',
-        sub: `Basically flat at ${swell.height}m — <span class="warn">not enough wave to work with</span> today.`,
-        detailHead: 'Too small to ride.',
-      };
-    case 'SKIP: FLAT':
-      return {
-        verdict: 'Stay home.',
-        sub: `<span class="warn">Flat and quiet.</span> Nothing worth paddling out for today.`,
-        detailHead: 'Not worth it.',
-      };
-    case 'SKIP: STORMY':
-    default:
-      return {
-        verdict: 'Stay home.',
-        sub: `<span class="warn">Heavy rain and wind chop.</span> Rough out there — save it for a cleaner day.`,
-        detailHead: 'Stormy, skip it.',
-      };
-  }
+function tone(call) {
+  if (call === 'GO NOW' || call === 'DAWN PATROL') return 'go';
+  if (call === 'WORTH PLANNING') return 'maybe';
+  return 'skip';
 }
+const windWord = (kmh) => kmh <= 8 ? 'Light' : kmh <= 15 ? 'Moderate' : 'Strong';
+const isEarly = (i) => i >= EARLY_LOOK_FROM;
 
-// Converts one scripts/fetch-forecast.mjs output day into the shape this
-// page renders (adds the generated copy + illustration key on top of the
-// real structured fields, which pass through unchanged).
-function adaptDay(raw) {
-  const { verdict, sub, detailHead } = describeDay(raw);
-  return {
-    day: raw.day,
-    date: raw.date,
-    call: raw.call,
-    score: raw.avg,
-    verdict,
-    sub,
-    detailHead,
-    swell: raw.swell,
-    tide: raw.tide,
-    wave: raw.wave,
-    scores: raw.scores,
-    detail: raw.detail,
-    illus: CALL_TO_ILLUS[raw.call] || 'flat',
-  };
-}
-
-let DAYS = FALLBACK_DAYS;
-let forecastGeneratedAt = null;
+let DAYS = [];
+let generatedAt = null;
+let sel = 0;
 
 async function loadForecast() {
   try {
@@ -685,267 +385,268 @@ async function loadForecast() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (!Array.isArray(data.forecast) || data.forecast.length === 0) throw new Error('empty forecast.json');
-    DAYS = data.forecast.map(adaptDay);
-    forecastGeneratedAt = data.generatedAt || null;
+    DAYS = data.forecast;
+    generatedAt = data.generatedAt || null;
   } catch (err) {
     console.warn('Using bundled fallback days — data/forecast.json unavailable:', err.message);
-    DAYS = FALLBACK_DAYS;
-    forecastGeneratedAt = null;
+    DAYS = FALLBACK.forecast;
+    generatedAt = null;
   }
 }
 
-const illusCache = {};
-
-// Preload everything up front so day-switching never waits on the network —
-// SVGs are fetched as text (tiny, ~2KB each); the raster gets its browser
-// image-cache warmed via a throwaway Image().
-async function preloadIllustrations() {
-  await Promise.all(Object.entries(ILLUS_SOURCES).map(async ([key, { type, src }]) => {
-    if (type === 'svg') {
-      const res = await fetch(src);
-      illusCache[key] = { type, markup: await res.text() };
-    } else {
-      await new Promise((resolve) => {
-        const img = new Image();
-        img.onload = resolve;
-        img.onerror = resolve;
-        img.src = src;
-      });
-      illusCache[key] = { type, src };
-    }
-  }));
+function preloadArt() {
+  return Promise.all(Object.values(ART).map((name) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = img.onerror = resolve;
+    img.src = `assets/conditions/${name}.webp`;
+  })));
 }
 
-function paintIllus(el, key) {
-  const entry = illusCache[key] || illusCache.flat;
-  if (entry.type === 'svg') {
-    el.innerHTML = entry.markup;
-    const svg = el.querySelector('svg');
-    if (svg) svg.setAttribute('preserveAspectRatio', 'xMidYMid slice'); // square art, cover-fit into the landscape zone
-  } else {
-    el.innerHTML = `<img src="${entry.src}" alt="">`;
+/* ───────── Words ───────── */
+
+function dayName(i) {
+  return DAYS[i].label || DAYS[i].day; // "Today", "Tomorrow", "Wednesday"…
+}
+function whenLabel(i) {
+  const [, month, dayNum] = DAYS[i].date.split(' '); // "Tue Dec 8"
+  return `${dayName(i)} · ${dayNum} ${month}${isEarly(i) ? ' · early look' : ''}`;
+}
+function updatedLabel() {
+  if (!generatedAt) return ' · <span class="stale">Preview data</span>';
+  const hours = (Date.now() - new Date(generatedAt).getTime()) / 36e5;
+  // Twice the pipeline's 4h refresh: anything older means the updates stopped.
+  return hours > 8 ? ` · <span class="stale">Updated ${Math.floor(hours)}h ago</span>` : '';
+}
+
+// The tide-timed window, or for days with no tide data the best scoring hour.
+function bestTime(d) {
+  if (tone(d.call) === 'skip') return null;
+  if (d.tide?.window?.includes('–')) return d.tide.window.replace(' – ', '–');
+  const hours = Object.entries(d.scores || {}).map(([h, s]) => [Number(h), s]);
+  if (!hours.length) return null;
+  const [peak] = hours.reduce((a, b) => (b[1] > a[1] ? b : a));
+  return `Around ${fmtHour(peak)}`;
+}
+function fmtHour(h) {
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}${h < 12 ? 'am' : 'pm'}`;
+}
+
+// The one-line hint under the facts. It always renders, so the card never
+// changes height: on a skip day it points to the next good day; on a good
+// day it points to a better one, or says this is the best.
+function hintHTML(i) {
+  const d = DAYS[i];
+  const goodLater = DAYS.map((x, k) => ({ x, k })).filter(({ x, k }) => k > i && tone(x.call) === 'go');
+  if (tone(d.call) !== 'go') {
+    if (!goodLater.length) return `<div class="hint flat">No good days in the next ${DAYS.length}</div>`;
+    const j = goodLater[0].k;
+    return `<button class="hint" onclick="selectDay(${j})">Next good day: ${dayName(j)} <span>${DAYS[j].avg}/100 →</span></button>`;
+  }
+  const better = goodLater.filter(({ x }) => x.avg > d.avg).sort((a, b) => b.x.avg - a.x.avg)[0];
+  if (better) {
+    return `<button class="hint" onclick="selectDay(${better.k})">Even better: ${dayName(better.k)} <span>${better.x.avg}/100 →</span></button>`;
+  }
+  return `<div class="hint best">★ Best day of the next ${DAYS.length}</div>`;
+}
+
+/* ───────── Painting ───────── */
+
+function paintArt() {
+  const name = ART[DAYS[sel].call] || 'skip-flat';
+  const sky = SKY[name];
+  const root = document.documentElement.style;
+  root.setProperty('--bg', sky);
+  root.setProperty('--fg', DARK_SKY.has(name) ? '#f3f1ea' : 'var(--ink)');
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', sky);
+
+  const box = document.getElementById('art');
+  const src = `assets/conditions/${name}.webp`;
+  const current = box.querySelector('img.on');
+  if (current && current.getAttribute('src') === src) return;
+  const img = document.createElement('img');
+  img.src = src; img.alt = '';
+  box.appendChild(img);
+  img.getBoundingClientRect(); // flush layout so the fade-in transition plays
+  img.classList.add('on');
+  if (current) {
+    current.classList.remove('on');
+    setTimeout(() => current.remove(), 700);
   }
 }
 
-let frontIllusLayer = 'a'; // which of the two stacked layers is currently visible
+function paintText() {
+  const d = DAYS[sel];
+  const s = d.swell;
+  const best = bestTime(d);
 
-function renderIllus(key) {
-  paintIllus(document.getElementById(`illus-art-${frontIllusLayer}`), key);
+  document.getElementById('top').innerHTML = `
+    <div class="fade">
+      <div class="spot">Takwa Bay</div>
+      <div class="when">${whenLabel(sel)}${sel === 0 ? updatedLabel() : ''}</div>
+      <h1 class="verdict">${VERDICT[d.call] || 'Stay home.'}</h1>
+      <div class="rating ${tone(d.call)}" aria-label="Score ${d.avg} out of 100"><b>${d.avg}</b><small>/100</small></div>
+    </div>`;
+
+  document.getElementById('card-text').innerHTML = `
+    <div class="facts">
+      <div class="fact"><div class="k">Best time</div>${best ? `<div class="v">${best}</div>` : '<div class="v none">No good window</div>'}</div>
+      <div class="fact"><div class="k">Swell</div><div class="v">${s.height}m · ${Math.round(s.period)}s</div></div>
+      <div class="fact"><div class="k">Wind</div><div class="v">${windWord(s.wind)}</div></div>
+    </div>
+    ${hintHTML(sel)}`;
+
+  const sheet = document.getElementById('sheet');
+  const scroll = sheet.querySelector('.sh-body')?.scrollTop ?? 0;
+  sheet.innerHTML = reportHTML(d);
+  sheet.querySelector('.sh-body').scrollTop = scroll;
 }
 
-// Crossfades to a new illustration: paints it into the hidden back layer,
-// then swaps which layer is "front" so the two fade past each other —
-// unlike a hide-then-show swap, there's never a blank frame in between.
-function crossfadeIllus(key) {
-  const backLayer = frontIllusLayer === 'a' ? 'b' : 'a';
-  const front = document.getElementById(`illus-art-${frontIllusLayer}`);
-  const back = document.getElementById(`illus-art-${backLayer}`);
-  paintIllus(back, key);
-  back.getBoundingClientRect(); // flush layout so the fade-in transition actually plays
-  back.classList.add('front');
-  front.classList.remove('front');
-  frontIllusLayer = backLayer;
-}
-
-const SHOW_HRS = [7,8,9,10,11,12,13,14,15,16,17,18];
-const LABEL_HRS = new Set([7,9,11,13,15,17]);
-
-let currentIdx = 0;
-let detailOpen = false;
-
-function dotClass(call) {
-  if (call === 'GO NOW' || call === 'DAWN PATROL') return 'dot-go';
-  if (call === 'WORTH PLANNING') return 'dot-plan';
-  return 'dot-skip'; // MARGINAL, TOO BIG, TOO SMALL, SKIP: FLAT, SKIP: STORMY
-}
-const MUTED_CALLS = new Set(['MARGINAL', 'TOO BIG', 'TOO SMALL', 'SKIP: FLAT', 'SKIP: STORMY']);
-function stripColor(h, sc, tS, tE) {
-  if (tS && h >= Math.floor(tS) && h < Math.ceil(tE)) return '#1a6b3a';
-  if (sc >= 58) return '#a8d5a2';
-  if (sc >= 42) return '#d4ead2';
-  return '#e8e8e8';
-}
-
-function renderWeek() {
-  document.getElementById('week-days').innerHTML = DAYS.map((d, i) => `
-    <button class="day-btn${i===currentIdx?' active':''}" onclick="selectDay(${i})">
-      <span class="day-label">${d.day}</span>
-      <span class="day-status">${d.verdict.replace(/\.$/, '')}</span>
-      <div class="day-dot ${dotClass(d.call)}"></div>
-    </button>`).join('');
-  document.getElementById('week-indicator').style.transform = `translateX(${currentIdx * 100}%)`;
-}
-
-function renderHeroText(d) {
-  document.getElementById('hdr-date').textContent = d.date;
-  const vEl = document.getElementById('hero-verdict');
-  vEl.textContent = d.verdict;
-  vEl.className = 'hero-verdict' + (MUTED_CALLS.has(d.call) ? ' skip' : '');
-  const sEl = document.getElementById('hero-score');
-  sEl.innerHTML = typeof d.score === 'number' ? `${d.score}<span>/100</span>` : '';
-  sEl.className = 'hero-score' + (d.call === 'GO NOW' ? ' go' : MUTED_CALLS.has(d.call) ? ' skip' : '');
-  const tEl = document.getElementById('hero-tide');
-  tEl.textContent = (!MUTED_CALLS.has(d.call) && d.tide?.window && d.tide.window.includes('–'))
-    ? `Best window ${d.tide.window}`
+function paintStrip() {
+  document.getElementById('strip').innerHTML = DAYS.map((d, i) => {
+    const h = Math.max(4, Math.round((Math.min(90, Math.max(20, d.avg)) - 20) / 70 * 32));
+    return `<button class="d${isEarly(i) ? ' early' : ''}${i === sel ? ' sel' : ''}" onclick="selectDay(${i})"
+        aria-pressed="${i === sel}" aria-label="${dayName(i)}, ${VERDICT[d.call] || ''} ${d.avg} out of 100">
+      <span class="bar-wrap"><span class="bar ${tone(d.call)}" style="height:${h}px"></span></span>
+      <span class="n">${d.avg}</span>
+      <span class="l">${i === 0 ? 'Today' : d.day}</span>
+    </button>`;
+  }).join('');
+  // One column per day: usually 10, fewer if the pipeline dropped days with no data.
+  const columns = `repeat(${DAYS.length}, 1fr)`;
+  document.getElementById('strip').style.gridTemplateColumns = columns;
+  const early = document.getElementById('early-row');
+  early.style.gridTemplateColumns = columns;
+  early.innerHTML = DAYS.length > EARLY_LOOK_FROM
+    ? `<span style="grid-column:${EARLY_LOOK_FROM + 1} / ${DAYS.length + 1}">Early look</span>`
     : '';
-  document.getElementById('hero-sub').innerHTML = d.sub;
 }
+
+function selectDay(i) {
+  if (i === sel) return;
+  sel = i;
+  paintArt();
+  paintStrip();
+  const fading = document.querySelectorAll('.fade');
+  fading.forEach((el) => el.classList.add('out'));
+  setTimeout(() => {
+    paintText();
+    document.querySelectorAll('.fade').forEach((el) => el.classList.remove('out'));
+  }, 160);
+}
+
+/* ───────── Full surf report ───────── */
+
+function openReport() {
+  document.getElementById('screen').classList.add('open');
+  document.getElementById('sheet').setAttribute('aria-hidden', 'false');
+}
+function closeReport() {
+  document.getElementById('screen').classList.remove('open');
+  document.getElementById('sheet').setAttribute('aria-hidden', 'true');
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeReport(); });
 
 // Same formula as computeHourScore() in scripts/fetch-forecast.mjs, split
-// into its parts. Uses the headline swell shown in the stat rows below, so
-// the parts explain the conditions rather than summing exactly to the score
-// (which averages every hour in the tide window).
-const GO_SURF_SCORE = 55; // keep in sync with deriveCall() in the script
-function scoreFactors(swell) {
+// into its parts. Uses the headline swell, so the parts explain the
+// conditions rather than summing exactly to the score (which averages every
+// hour in the tide window).
+function scoreFactors(s) {
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
   return [
-    { label: `Period ${swell.period}s`, pts: Math.round(clamp01((swell.period - 6) / 10) * 40), max: 40 },
-    { label: `Swell ${swell.height}m`, pts: Math.round(clamp01(swell.height / 1.5) * 35), max: 35 },
-    { label: `Wind ${swell.wind} km/h`, pts: -Math.round(clamp01(swell.wind / 30) * 35), max: 35 },
+    { label: 'Period', val: `${s.period}s`, pts: Math.round(clamp01((s.period - 6) / 10) * 40), max: 40 },
+    { label: 'Swell size', val: `${s.height}m`, pts: Math.round(clamp01(s.height / 1.5) * 35), max: 35 },
+    { label: 'Wind', val: `${s.wind} km/h`, pts: -Math.round(clamp01(s.wind / 30) * 35), max: 35 },
   ];
 }
 
-function scoreCardHTML(d) {
-  if (typeof d.score !== 'number') return '';
-  const go = d.call === 'GO NOW' ? ' go' : '';
-  const factors = scoreFactors(d.swell).map(f => `
-    <div class="factor">
-      <span>${f.label}</span>
-      <div class="factor-bar${f.pts < 0 ? ' neg' : ''}"><div style="width:${Math.abs(f.pts) / f.max * 100}%;"></div></div>
-      <span class="factor-pts${f.pts < 0 ? ' neg' : ''}">${f.pts < 0 ? '−' : '+'}${Math.abs(f.pts)}</span>
-    </div>`).join('');
-  return `
-    <div class="score-card">
-      <div class="score-top"><span class="sk">Score</span><span class="score-num${go}">${d.score}<span>/100</span></span></div>
-      <div class="score-bar">
-        <div class="score-fill${go}" style="width:${d.score}%;"></div>
-        <div class="score-line" style="left:${GO_SURF_SCORE}%;"></div>
-      </div>
-      <div class="score-line-lbl"><span style="left:${GO_SURF_SCORE}%;">Go surf ${GO_SURF_SCORE}+</span></div>
-      ${factors}
-    </div>`;
-}
+function reportHTML(d) {
+  const s = d.swell;
+  const hours = Object.keys(d.scores || {}).map(Number).sort((a, b) => a - b);
+  const first = hours[0];
+  const n = hours.length;
+  // Scores mostly sit between 20 and 90, so the chart uses that range to show the shape of the day.
+  const yPct = (sc) => Math.max(4, (Math.min(90, Math.max(20, sc)) - 20) / 70 * 100);
 
-function renderDetail(d) {
-  const segs = SHOW_HRS.map(h => {
-    const sc = d.scores[h] || 0;
-    return `<div class="ss" style="background:${stripColor(h,sc,d.tide?.start,d.tide?.end)};"></div>`;
-  }).join('');
-  const labels = SHOW_HRS.map(h => {
-    const show = LABEL_HRS.has(h);
-    return `<div class="st${show?' show':''}">${show?String(h).padStart(2,'0')+':00':''}</div>`;
-  }).join('');
-  const noteHTML = d.tide
-    ? `<div class="strip-note">Best: ${d.tide.window} <span>· High tide ${d.tide.ht}</span></div>`
-    : `<div class="strip-note muted">No clean window today</div>`;
-  const waveHTML = d.wave ? `
-    <div class="wave-row">
-      <div class="surfer-col">🏄</div>
-      <div class="wc">
-        <div class="wc-lbl">${d.wave.near.label}<br><span class="wc-m">${d.wave.near.m}</span></div>
-        <div class="wb wb-n" style="height:${d.wave.near.h}px;"></div>
-        <div class="wc-d">~5m out</div>
-      </div>
-      <div class="wc">
-        <div class="wc-lbl">${d.wave.mid.label}<br><span class="wc-m">${d.wave.mid.m}</span></div>
-        <div class="wb wb-m" style="height:${d.wave.mid.h}px;"></div>
-        <div class="wc-d">~15m out</div>
-      </div>
-      <div class="wc">
-        <div class="wc-lbl">${d.wave.outer.label}<br><span class="wc-m">${d.wave.outer.m}</span></div>
-        <div class="wb wb-o" style="height:${Math.min(d.wave.outer.h,96)}px;"></div>
-        <div class="wc-d">The Break</div>
-      </div>
-    </div>` : '';
-
-  const windClass = d.swell.wind > 18 ? 'warn' : '';
-  const sizeClass = d.swell.height > 1.5 ? 'big' : d.call === 'GO NOW' ? 'go' : '';
-
-  document.getElementById('det-content').innerHTML = `
-    <div class="det-eyebrow">${d.date}</div>
-    <div class="det-headline">${d.detailHead}</div>
-    ${scoreCardHTML(d)}
-    ${waveHTML}
-    <div class="cond-label">Conditions</div>
-    <div class="strip">${segs}</div>
-    <div class="strip-times">${labels}</div>
-    ${noteHTML}
-    <div class="stat-rows">
-      <div class="stat-row"><span class="sk">Swell height</span><span class="sv ${sizeClass}">${d.swell.height}m</span></div>
-      <div class="stat-row"><span class="sk">Period</span><span class="sv">${d.swell.period}s — ${d.swell.type}</span></div>
-      <div class="stat-row"><span class="sk">Wind</span><span class="sv ${windClass}">${d.swell.wind} km/h — ${d.swell.condition}</span></div>
-      <div class="stat-row"><span class="sk">Water temp</span><span class="sv">${d.detail?.temp || '—'} — board shorts</span></div>
-      <div class="stat-row"><span class="sk">High tide</span><span class="sv">${d.tide?.ht || 'Outside daylight'}</span></div>
-    </div>`;
-}
-
-function selectDay(idx) {
-  if (idx === currentIdx) return;
-  currentIdx = idx;
-  const d = DAYS[idx];
-
-  renderWeek(); // active chip updates instantly
-
-  crossfadeIllus(d.illus); // background dissolves into the new illustration right away, no blank beat
-
-  const zone = document.getElementById('illus-zone');
-  zone.classList.add('switching'); // fade hero text out
-  setTimeout(() => {
-    renderHeroText(d);        // verdict/sub-copy update
-    zone.classList.remove('switching'); // fade text back in, cascading line by line
-    renderDetail(d);          // panel content updates silently underneath
-  }, 350);
-}
-
-function toggleDetail() {
-  detailOpen ? closeDetail() : openDetail();
-}
-function openDetail() {
-  detailOpen = true;
-  document.getElementById('detail-panel').classList.add('open');
-  document.getElementById('backdrop').classList.add('open');
-  document.getElementById('detail-btn').classList.add('open');
-}
-function closeDetail() {
-  detailOpen = false;
-  document.getElementById('detail-panel').classList.remove('open');
-  document.getElementById('backdrop').classList.remove('open');
-  document.getElementById('detail-btn').classList.remove('open');
-}
-
-// touch drag on detail panel
-let touchY = 0;
-document.getElementById('detail-panel').addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, {passive:true});
-document.getElementById('detail-panel').addEventListener('touchend', e => {
-  if (e.changedTouches[0].clientY - touchY > 60) closeDetail();
-}, {passive:true});
-
-function renderUpdatedAt() {
-  const el = document.getElementById('header-updated');
-  if (!forecastGeneratedAt) {
-    el.textContent = 'Preview data';
-    return;
+  let windowBand = '';
+  if (d.tide?.window?.includes('–') && tone(d.call) !== 'skip') {
+    const a = Math.max(first, Math.floor(d.tide.start));
+    const b = Math.min(first + n, Math.ceil(d.tide.end));
+    if (b > a) windowBand = `<div class="win" style="left:${(a - first) / n * 100}%;width:${(b - a) / n * 100}%"></div>`;
   }
-  const hoursAgo = (Date.now() - new Date(forecastGeneratedAt).getTime()) / 36e5;
-  el.textContent = hoursAgo < 1 ? 'Updated just now' : `Updated ${Math.floor(hoursAgo)}h ago`;
-  el.classList.toggle('stale', hoursAgo > 8); // 2x the pipeline's 4h refresh cadence
+  const bars = hours.map((h) => {
+    const sc = d.scores[h];
+    const colour = sc >= GO_SURF_SCORE ? 'var(--go)' : sc >= 42 ? 'var(--maybe)' : 'var(--skip)';
+    return `<div class="h" style="height:${yPct(sc)}%;background:${colour}"></div>`;
+  }).join('');
+  const axis = hours.map((h, i) => `<span>${i % 2 === 0 ? fmtHour(h) : ''}</span>`).join('');
+
+  const best = bestTime(d);
+  const ht = d.tide?.ht && d.tide.ht !== '—' ? ` <span>· high tide ${d.tide.ht}</span>` : '';
+  const factors = scoreFactors(s).map((f) => `
+    <div class="factor">
+      <span>${f.label} <span class="val">${f.val}</span></span>
+      <div class="track"><div class="fill${f.pts < 0 ? ' neg' : ''}" style="width:${Math.abs(f.pts) / f.max * 100}%"></div></div>
+      <span class="pts${f.pts < 0 ? ' neg' : ''}">${f.pts < 0 ? '−' : '+'}${Math.abs(f.pts)}</span>
+    </div>`).join('');
+
+  const wave = d.wave;
+  const waveCol = (x, where) => `
+    <div class="wave-col">
+      <div class="lbl">${x.label}</div><div class="m">${x.m}</div>
+      <div class="w" style="height:${Math.min(x.h, 96)}px"></div>
+      <div class="where">${where}</div>
+    </div>`;
+
+  return `
+    <div class="sh-head">
+      <div>
+        <h2 class="t" id="sheet-title">${REPORT_HEAD[d.call] || ''}</h2>
+        <div class="s">${whenLabel(sel)} · ${d.avg}/100</div>
+      </div>
+      <button class="close" onclick="closeReport()" aria-label="Close the surf report">✕</button>
+    </div>
+    <div class="sh-body">
+      <div class="sec">
+        <div class="sec-k">When to go</div>
+        <div class="sec-t">${best || 'No good window'}${ht}</div>
+        <div class="hours">${windowBand}${bars}<div class="goline" style="bottom:${yPct(GO_SURF_SCORE)}%"><span>Go ${GO_SURF_SCORE}+</span></div></div>
+        <div class="hour-axis">${axis}</div>
+        <div class="legend"><span><i style="background:var(--go-soft)"></i>Tide window</span><span><i style="background:var(--go)"></i>Good hour</span></div>
+      </div>
+      <div class="sec">
+        <div class="sec-k">Why ${d.avg}</div>
+        ${factors}
+      </div>
+      ${wave ? `<div class="sec">
+        <div class="sec-k">How big</div>
+        <div class="waves">${waveCol(wave.near, '~5m out')}${waveCol(wave.mid, '~15m out')}${waveCol(wave.outer, 'The break')}</div>
+      </div>` : ''}
+      <div class="sec">
+        <div class="sec-k">Conditions</div>
+        <div class="tiles">
+          <div class="tile"><div class="k">Swell</div><div class="v">${s.type} <small>${d.detail?.dir ?? ''}</small></div></div>
+          <div class="tile"><div class="k">Wind</div><div class="v">${s.wind} km/h <small>${s.condition.toLowerCase()}</small></div></div>
+          <div class="tile"><div class="k">Water</div><div class="v">${d.detail?.temp ?? '—'} <small>board shorts</small></div></div>
+          <div class="tile"><div class="k">Rain</div><div class="v">${d.rain?.beach ?? '—'}</div></div>
+          <div class="tile"><div class="k">Crowd</div><div class="v">${d.detail?.crowd ?? '—'}</div></div>
+          <div class="tile"><div class="k">High tide</div><div class="v">${d.tide?.ht ?? '—'}</div></div>
+        </div>
+      </div>
+    </div>`;
 }
+
+/* ───────── Start ───────── */
 
 async function init() {
-  document.getElementById('illus-art-a').innerHTML = `<div class="illus-loading">Loading</div>`;
-  const zone = document.getElementById('illus-zone');
-  zone.classList.add('switching'); // hold hero text hidden until the first real day is ready
-  const minSkeletonTime = new Promise((resolve) => setTimeout(resolve, 500)); // avoid a one-frame flash on a fast/cached load
+  const minSkeleton = new Promise((resolve) => setTimeout(resolve, 500)); // avoid a one-frame flash on a fast load
   await loadForecast();
-  currentIdx = 0;
-  renderWeek();
-  renderHeroText(DAYS[0]);
-  renderDetail(DAYS[0]);
-  renderUpdatedAt();
-  await preloadIllustrations();
-  renderIllus(DAYS[0].illus);
-  requestAnimationFrame(() => zone.classList.remove('switching'));
-  await minSkeletonTime;
+  await preloadArt();
+  sel = 0;
+  paintArt();
+  paintText();
+  paintStrip();
+  await minSkeleton;
   document.getElementById('skeleton').classList.add('hide');
 }
 init();
