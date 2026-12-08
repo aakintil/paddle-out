@@ -3,7 +3,7 @@
 // Run on a schedule by .github/workflows/update-forecast.yml — see the plan
 // this implements for the full source list and reasoning:
 //   Open-Meteo Marine   -> swell height/period/direction (free, no key)
-//   Open-Meteo Weather  -> wind, rain, air temp (free, no key, full 7 days —
+//   Open-Meteo Weather  -> wind, rain, air temp (free, no key, full 10 days —
 //                          switched from OpenWeatherMap, whose free tier
 //                          only covers ~5 days and left the last 2 days blank)
 //   WorldTides          -> high/low tide extremes (key required, cached ~daily
@@ -16,12 +16,12 @@ const IKOYI = { lat: 6.4474, lon: 3.4334 };
 const LAGOS_OFFSET_SECONDS = 3600; // WAT, UTC+1, no DST
 const SCORE_HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 const TIDE_CACHE_HOURS = 20; // re-fetch tide extremes at most once per ~day
-// Requested from Open-Meteo, which fetches this many days without erroring —
-// but its marine model's real skillful range turned out to be ~10 days
-// (confirmed via a live 14-day test run: days 11-14 came back null). 7 stays
-// safely inside that window; buildDay() drops any day with no real data
-// regardless, so this is a soft ceiling, not a promise every day is real.
-const FORECAST_DAYS = 7;
+// Open-Meteo's marine model has real data for about 10 days (a live 14-day
+// test run came back null for days 11-14), so 10 is the most we can show.
+// buildDay() drops any day with no real data regardless, so this is a soft
+// ceiling, not a promise every day is real. The page shows days 8-10 as an
+// "early look", since forecasts that far out are less reliable.
+const FORECAST_DAYS = 10;
 
 const OUT_PATH = new URL('../data/forecast.json', import.meta.url);
 
