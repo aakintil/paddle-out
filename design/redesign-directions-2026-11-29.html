@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paddle Out — redesign directions (2026-11-29)</title>
+<link href="https://fonts.googleapis.com/css2?family=Titan+One&family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --cream: #fbe5be;      /* sampled from the art's paper */
+  --ink: #13202a;
+  --muted: #7d8790;
+  --line: #e9e6df;
+  --teal: #1688a8;
+  --deep: #0f5c78;
+  --orange: #e2703a;     /* the surfboard */
+  --go: #1688a8;
+  --maybe: #e2a23a;
+  --skip: #b9bec3;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+body {
+  font-family: 'Hanken Grotesk', sans-serif; color: var(--ink);
+  background: #1b1d20; min-height: 100vh; padding: 40px 24px 60px;
+}
+.intro { max-width: 1280px; margin: 0 auto 32px; color: #e8e8e8; }
+.intro h1 { font-family: 'Titan One'; font-size: 28px; font-weight: 400; margin-bottom: 6px; }
+.intro p { color: #9aa0a6; font-size: 15px; max-width: 720px; line-height: 1.5; }
+.board { display: flex; gap: 40px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.col-label { color: #e8e8e8; text-align: center; }
+.col-label b { font-family: 'Titan One'; font-weight: 400; font-size: 18px; display: block; }
+.col-label span { color: #8a9096; font-size: 13px; }
+
+.phone {
+  width: 390px; height: 844px; border-radius: 46px; overflow: hidden;
+  position: relative; background: #fff;
+  box-shadow: 0 0 0 10px #050505, 0 30px 80px rgba(0,0,0,0.5);
+}
+.art { position: absolute; inset: 0; }
+.art img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  opacity: 0; transition: opacity 0.6s var(--ease);
+}
+.art img.on { opacity: 1; }
+
+.dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.dot.go { background: var(--go); } .dot.maybe { background: var(--maybe); } .dot.skip { background: var(--skip); }
+.early-tag {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.score-badge {
+  display: inline-flex; align-items: baseline; gap: 2px;
+  padding: 5px 10px; border-radius: 999px; font-weight: 800; font-size: 15px;
+  background: #eef6f8; color: var(--deep);
+}
+.score-badge small { font-weight: 500; font-size: 11px; color: var(--muted); }
+.score-badge.maybe { background: #fbf2e1; color: #9a6514; }
+.score-badge.skip { background: #f1f2f3; color: #6b7379; }
+
+/* ───────── A · FLOAT ───────── */
+.a .top {
+  position: absolute; top: 54px; left: 16px; right: 16px; z-index: 3;
+  display: flex; justify-content: space-between;
+}
+.pill {
+  background: rgba(255,255,255,0.92); backdrop-filter: blur(10px);
+  padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
+}
+.pill.spot { font-family: 'Titan One'; font-weight: 400; }
+.a .card {
+  position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3;
+  background: #fff; border-radius: 30px; padding: 22px 18px 16px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.12);
+}
+.a .verdict-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.a .verdict { font-family: 'Titan One'; font-size: 38px; line-height: 1; }
+.a .meta { margin-top: 8px; font-size: 14px; color: var(--muted); }
+.a .meta b { color: var(--ink); font-weight: 700; }
+.a .days {
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  margin: 18px -18px 0; padding: 0 18px 2px;
+}
+.a .days::-webkit-scrollbar { display: none; }
+.a .day {
+  flex: 0 0 48px; border: 0; background: #f5f4f1; border-radius: 16px;
+  padding: 9px 0 8px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  font: inherit; cursor: pointer; transition: background 0.3s var(--ease), color 0.3s;
+}
+.a .day .dl { font-size: 11px; font-weight: 600; color: var(--muted); }
+.a .day .dn { font-size: 16px; font-weight: 800; }
+.a .day.early { background: transparent; border: 1.5px dashed #dedbd3; }
+.a .day.early .dn { color: #a9adb1; }
+.a .day.sel { background: var(--ink); color: #fff; border-color: var(--ink); }
+.a .day.sel .dl, .a .day.sel .dn { color: #fff; }
+.a .divider { flex: 0 0 1px; background: var(--line); margin: 6px 2px; }
+.a .cta {
+  margin-top: 14px; width: 100%; border: 0; border-radius: 999px;
+  background: var(--ink); color: #fff; padding: 16px; font: inherit; font-weight: 700; font-size: 15px;
+}
+
+/* ───────── B · POSTER ───────── */
+.b { background: var(--cream); }
+.b .top { padding: 60px 24px 0; text-align: center; }
+.b .spot { font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.2em; }
+.b .date { font-size: 13px; color: #8f8470; margin-top: 2px; }
+.b .art-sq { position: relative; width: 100%; aspect-ratio: 1 / 0.86; margin-top: 4px; }
+.b .art-sq img { object-fit: cover; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 86%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 86%, transparent 100%); }
+.b .hero { display: flex; align-items: flex-end; gap: 14px; padding: 0 24px; margin-top: -8px; }
+.b .big {
+  font-family: 'Titan One'; font-size: 112px; line-height: 0.8; letter-spacing: -0.03em;
+}
+.b .big.skip { color: #b4aa96; }
+.b .hero-r { padding-bottom: 4px; }
+.b .verdict { font-family: 'Titan One'; font-size: 30px; line-height: 1; }
+.b .meta { font-size: 13px; color: #8f8470; margin-top: 6px; }
+.b .strip {
+  position: absolute; left: 12px; right: 12px; bottom: 12px;
+  background: #fff; border-radius: 26px; padding: 14px 8px 12px;
+}
+.b .window { text-align: center; font-size: 13px; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin: 0 8px 10px; }
+.b .window b { font-weight: 800; }
+.b .cols { display: grid; grid-template-columns: repeat(10, 1fr); }
+.b .c {
+  border: 0; background: none; font: inherit; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 6px 0; border-radius: 12px; transition: background 0.3s var(--ease);
+}
+.b .c .dl { font-family: 'JetBrains Mono'; font-size: 9px; letter-spacing: 0.04em; color: var(--muted); }
+.b .c .sv { font-size: 15px; font-weight: 800; }
+.b .c.early { opacity: 0.45; }
+.b .c.sel { background: var(--cream); opacity: 1; }
+.b .early-row { display: grid; grid-template-columns: repeat(10, 1fr); margin-top: 6px; }
+.b .early-row .early-tag { grid-column: 8 / 11; text-align: center; border-top: 1.5px dashed #dedbd3; padding-top: 5px; }
+
+/* ───────── C · SHEET ───────── */
+.c-dir .art { bottom: auto; height: 46%; }
+.c-dir .top {
+  position: absolute; top: 54px; left: 16px; right: 16px; z-index: 3;
+  display: flex; justify-content: space-between;
+}
+.c-dir .sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; top: calc(46% - 30px); z-index: 2;
+  background: #fff; border-radius: 30px 30px 0 0; padding: 22px 18px 0;
+  display: flex; flex-direction: column;
+}
+.c-dir .cal { display: grid; grid-template-columns: repeat(10, 1fr); row-gap: 6px; }
+.c-dir .cal button {
+  border: 0; background: none; font: inherit; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.c-dir .cal .dl { font-size: 11px; font-weight: 700; color: var(--muted); }
+.c-dir .cal .dn {
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 15px; font-weight: 700; transition: background 0.3s var(--ease), color 0.3s;
+}
+.c-dir .cal .early .dn { color: #b3b7bb; }
+.c-dir .cal .sel .dn { background: var(--ink); color: #fff; }
+.c-dir .cal .early-tag { grid-column: 8 / 11; text-align: center; border-top: 1.5px dashed #dedbd3; padding-top: 4px; }
+.c-dir .now { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 16px; }
+.c-dir .big { font-family: 'Titan One'; font-size: 64px; line-height: 0.9; }
+.c-dir .big small { font-family: 'Hanken Grotesk'; font-size: 16px; font-weight: 600; color: var(--muted); }
+.c-dir .verdict { font-size: 17px; font-weight: 700; margin-top: 6px; }
+.c-dir .facts { font-size: 13px; color: var(--muted); text-align: right; line-height: 1.75; }
+.c-dir .facts b { color: var(--ink); }
+.c-dir .chart-card {
+  margin-top: 14px; border: 1px solid var(--line); border-radius: 20px; padding: 14px 14px 10px;
+}
+.c-dir .chart-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
+.c-dir .chart-head span { font-weight: 500; color: var(--muted); }
+.c-dir svg { display: block; width: 100%; height: 74px; margin-top: 8px; overflow: visible; }
+.c-dir .axis { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 4px; }
+.c-dir .btns { display: flex; gap: 10px; margin-top: auto; padding: 14px 0 26px; }
+.c-dir .btns button {
+  flex: 1; border: 0; border-radius: 999px; padding: 15px; font: inherit; font-weight: 700; font-size: 15px;
+}
+.c-dir .btns .p { background: var(--ink); color: #fff; }
+.c-dir .btns .s { background: #f1f0ec; color: var(--ink); }
+
+.fade { transition: opacity 0.25s var(--ease); }
+.fade.out { opacity: 0; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Paddle Out — three directions</h1>
+  <p>The illustrations and forecast are real (from <code>data/forecast.json</code>). Days 8–10 are <b>sample</b> data, there to show how the "early look" days would sit. Tap any day in any phone and all three change, so you can compare them on the same conditions.</p>
+</div>
+
+<div class="board">
+  <div class="col">
+    <div class="phone a" id="A">
+      <div class="art"></div>
+      <div class="top"><span class="pill spot">Takwa Bay</span><span class="pill" data-f="date"></span></div>
+      <div class="card">
+        <div class="fade">
+          <div class="verdict-row"><div class="verdict" data-f="verdict"></div><div data-f="badge"></div></div>
+          <div class="meta" data-f="metaA"></div>
+        </div>
+        <div class="days" data-f="daysA"></div>
+        <button class="cta">Surf report ↑</button>
+      </div>
+    </div>
+    <div class="col-label"><b>A · Float</b><span>Full-bleed art, one white card holds everything</span></div>
+  </div>
+
+  <div class="col">
+    <div class="phone b" id="B">
+      <div class="top"><div class="spot">TAKWA BAY</div><div class="date" data-f="date"></div></div>
+      <div class="art-sq art"></div>
+      <div class="hero fade">
+        <div class="big" data-f="bigB"></div>
+        <div class="hero-r"><div class="verdict" data-f="verdict"></div><div class="meta" data-f="metaB"></div></div>
+      </div>
+      <div class="strip">
+        <div class="window fade" data-f="windowB"></div>
+        <div class="cols" data-f="colsB"></div>
+        <div class="early-row"><span class="early-tag">Early look</span></div>
+      </div>
+    </div>
+    <div class="col-label"><b>B · Poster</b><span>Art on its own paper, a big score, a white strip</span></div>
+  </div>
+
+  <div class="col">
+    <div class="phone c-dir" id="C">
+      <div class="art"></div>
+      <div class="top"><span class="pill spot">Takwa Bay</span><span class="pill">Share</span></div>
+      <div class="sheet">
+        <div class="cal" data-f="calC"></div>
+        <div class="fade">
+          <div class="now">
+            <div><div class="big" data-f="bigC"></div><div class="verdict" data-f="verdictC"></div></div>
+            <div class="facts" data-f="factsC"></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-head">Surf through the day <span data-f="windowC"></span></div>
+            <div data-f="chartC"></div>
+            <div class="axis"><span>7am</span><span>10am</span><span>1pm</span><span>4pm</span><span>6pm</span></div>
+          </div>
+        </div>
+        <div class="btns"><button class="p">Surf report</button><button class="s">Tide times</button></div>
+      </div>
+    </div>
+    <div class="col-label"><b>C · Sheet</b><span>Art on top, white sheet, hourly chart up front</span></div>
+  </div>
+</div>
+
+<script>
+const ART = {
+  'GO NOW': 'go-now-big-swell', 'DAWN PATROL': 'go-now-dawn-patrol',
+  'WORTH PLANNING': 'worth-planning-small-rideable', 'MARGINAL': 'marginal-wind-chop',
+  'TOO BIG': 'too-big-oversized-swell', 'TOO SMALL': 'too-small',
+  'SKIP: FLAT': 'skip-flat', 'SKIP: STORMY': 'skip-stormy',
+};
+const VERDICT = {
+  'GO NOW': 'Go surf.', 'DAWN PATROL': 'Go early.', 'WORTH PLANNING': 'Maybe.',
+  'MARGINAL': 'Iffy.', 'TOO BIG': 'Too big.', 'TOO SMALL': 'Too small.',
+  'SKIP: FLAT': 'Stay home.', 'SKIP: STORMY': 'Stay home.',
+};
+const tone = (call) => call === 'GO NOW' || call === 'DAWN PATROL' ? 'go' : call === 'WORTH PLANNING' ? 'maybe' : 'skip';
+
+let DAYS = [];
+let sel = 0;
+
+// Snapshot of data/forecast.json, so the page also works when opened
+// straight from disk (browsers block fetch() on file:// pages).
+const SNAPSHOT = {"forecast":[{"date":"Sat Sep 12","label":"Today","day":"Sat","call":"MARGINAL","avg":44,"swell":{"type":"Wind chop","period":8,"height":0.9,"wind":13,"condition":"Clean"},"tide":{"ht":"6:11pm","window":"4:41pm \u2013 6:41pm","start":16.68,"end":18.68},"wave":{"near":{"label":"Knee","m":"0.36m","h":24},"mid":{"label":"Waist","m":"0.63m","h":43},"outer":{"label":"Chest","m":"0.9m","h":61}},"scores":{"7":53,"8":52,"9":55,"10":52,"11":52,"12":52,"13":51,"14":49,"15":48,"16":43,"17":44,"18":44},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Sun Sep 13","label":"Tomorrow","day":"Sun","call":"WORTH PLANNING","avg":53,"swell":{"type":"Groundswell","period":10.3,"height":1,"wind":12,"condition":"Clean"},"tide":{"ht":"6:47pm","window":"5:17pm \u2013 7:17pm","start":17.28,"end":19.28},"wave":{"near":{"label":"Knee","m":"0.4m","h":27},"mid":{"label":"Waist","m":"0.7m","h":48},"outer":{"label":"Chest","m":"1.0m","h":68}},"scores":{"7":59,"8":60,"9":62,"10":62,"11":59,"12":60,"13":58,"14":54,"15":52,"16":53,"17":53,"18":53},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Mon Sep 14","label":"Monday","day":"Mon","call":"WORTH PLANNING","avg":58,"swell":{"type":"Groundswell","period":11.1,"height":1.1,"wind":11,"condition":"Clean"},"tide":{"ht":"7:22pm","window":"5:52pm \u2013 7:52pm","start":17.87,"end":19.87},"wave":{"near":{"label":"Knee","m":"0.44m","h":30},"mid":{"label":"Waist","m":"0.77m","h":52},"outer":{"label":"Chest","m":"1.1m","h":75}},"scores":{"7":66,"8":68,"9":72,"10":73,"11":68,"12":64,"13":62,"14":60,"15":58,"16":56,"17":57,"18":59},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Tue Sep 15","label":"Tuesday","day":"Tue","call":"GO NOW","avg":73,"swell":{"type":"Groundswell","period":11.7,"height":1.2,"wind":6,"condition":"Clean"},"tide":{"ht":"7:29am","window":"5:59am \u2013 7:59am","start":5.98,"end":7.98},"wave":{"near":{"label":"Knee","m":"0.48m","h":33},"mid":{"label":"Waist","m":"0.84m","h":57},"outer":{"label":"Head","m":"1.2m","h":82}},"scores":{"7":73,"8":72,"9":70,"10":68,"11":64,"12":61,"13":59,"14":57,"15":57,"16":57,"17":58,"18":59},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Wed Sep 16","label":"Wednesday","day":"Wed","call":"GO NOW","avg":75,"swell":{"type":"Groundswell","period":10.8,"height":1.4,"wind":6,"condition":"Clean"},"tide":{"ht":"7:57am","window":"6:27am \u2013 8:27am","start":6.45,"end":8.45},"wave":{"near":{"label":"Waist","m":"0.56m","h":38},"mid":{"label":"Chest","m":"0.98m","h":67},"outer":{"label":"Head","m":"1.4m","h":95}},"scores":{"7":75,"8":74,"9":69,"10":64,"11":62,"12":61,"13":59,"14":58,"15":56,"16":56,"17":56,"18":58},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Thu Sep 17","label":"Thursday","day":"Thu","call":"GO NOW","avg":60,"swell":{"type":"Groundswell","period":8.9,"height":1.3,"wind":11,"condition":"Clean"},"tide":{"ht":"8:28am","window":"6:58am \u2013 8:58am","start":6.97,"end":8.97},"wave":{"near":{"label":"Knee","m":"0.52m","h":35},"mid":{"label":"Chest","m":"0.91m","h":62},"outer":{"label":"Head","m":"1.3m","h":88}},"scores":{"7":59,"8":60,"9":60,"10":59,"11":55,"12":51,"13":47,"14":46,"15":45,"16":46,"17":46,"18":48},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Fri Sep 18","label":"Friday","day":"Fri","call":"WORTH PLANNING","avg":54,"swell":{"type":"Wind chop","period":7.5,"height":1.2,"wind":10,"condition":"Clean"},"tide":{"ht":"9:05am","window":"7:35am \u2013 9:35am","start":7.58,"end":9.58},"wave":{"near":{"label":"Knee","m":"0.48m","h":33},"mid":{"label":"Waist","m":"0.84m","h":57},"outer":{"label":"Head","m":"1.2m","h":82}},"scores":{"7":54,"8":54,"9":53,"10":51,"11":47,"12":44,"13":41,"14":40,"15":40,"16":39,"17":40,"18":40},"rain":{"beach":"Heavy","home":"Heavy"}}]};
+
+async function load() {
+  let data = SNAPSHOT;
+  try {
+    const res = await fetch('../data/forecast.json');
+    if (res.ok) data = await res.json();
+  } catch { /* opened from disk: use the snapshot */ }
+  const real = data.forecast.slice(0, 7);
+  // Three made-up days so the 10-day layout can be judged. Not real forecasts.
+  const base = real[real.length - 1];
+  const sample = [
+    ['Sat', 'Sat Sep 19', 'WORTH PLANNING', 50, 1.0, 9.5, 12],
+    ['Sun', 'Sun Sep 20', 'MARGINAL', 41, 0.8, 7.8, 17],
+    ['Mon', 'Mon Sep 21', 'GO NOW', 57, 1.2, 10.4, 8],
+  ].map(([day, date, call, avg, height, period, wind]) => ({
+    ...base, day, date, call, avg, early: true,
+    swell: { ...base.swell, height, period, wind },
+    scores: Object.fromEntries(Object.entries(base.scores).map(([h, s]) => [h, Math.round(s * avg / base.avg)])),
+  }));
+  DAYS = [...real, ...sample];
+  Object.values(ART).forEach((f) => { new Image().src = `../assets/conditions/${f}.webp`; });
+  render(true);
+}
+
+const $$ = (f) => document.querySelectorAll(`[data-f="${f}"]`);
+const set = (f, html) => $$(f).forEach((el) => { el.innerHTML = html; });
+const dayNum = (d) => d.date.split(' ').pop();
+const badge = (d) => `<span class="score-badge ${tone(d.call)}">${d.avg}<small>/100</small></span>`;
+const windowText = (d) => d.tide?.window?.includes('–') ? d.tide.window : '—';
+
+function select(i) {
+  if (i === sel) return;
+  sel = i;
+  document.querySelectorAll('.fade').forEach((el) => el.classList.add('out'));
+  setTimeout(() => { render(false); document.querySelectorAll('.fade').forEach((el) => el.classList.remove('out')); }, 180);
+  paintArt();
+  paintPickers();
+}
+
+function paintArt() {
+  const src = `../assets/conditions/${ART[DAYS[sel].call]}.webp`;
+  document.querySelectorAll('.art').forEach((box) => {
+    const cur = box.querySelector('img.on');
+    if (cur && cur.getAttribute('src') === src) return;
+    const img = document.createElement('img');
+    img.src = src; img.alt = '';
+    box.appendChild(img);
+    img.getBoundingClientRect(); // flush layout so the fade-in plays
+    img.classList.add('on');
+    if (cur) { cur.classList.remove('on'); setTimeout(() => cur.remove(), 700); }
+  });
+}
+
+function paintPickers() {
+  set('daysA', DAYS.map((d, i) =>
+    (i === 7 ? '<span class="divider"></span>' : '') +
+    `<button class="day${d.early ? ' early' : ''}${i === sel ? ' sel' : ''}" onclick="select(${i})">
+       <span class="dl">${i === 0 ? 'Today' : d.day}</span><span class="dn">${dayNum(d)}</span><span class="dot ${tone(d.call)}"></span>
+     </button>`).join(''));
+  set('colsB', DAYS.map((d, i) =>
+    `<button class="c${d.early ? ' early' : ''}${i === sel ? ' sel' : ''}" onclick="select(${i})">
+       <span class="dl">${i === 0 ? 'TDY' : d.day.toUpperCase()}</span><span class="dot ${tone(d.call)}"></span><span class="sv">${d.avg}</span>
+     </button>`).join(''));
+  set('calC', DAYS.map((d, i) =>
+    `<button class="${d.early ? 'early' : ''}${i === sel ? ' sel' : ''}" onclick="select(${i})">
+       <span class="dl">${d.day[0]}</span><span class="dn">${dayNum(d)}</span><span class="dot ${tone(d.call)}"></span>
+     </button>`).join('') + '<span class="early-tag">Early look</span>');
+}
+
+function chart(d) {
+  const hrs = Object.keys(d.scores).map(Number).sort((a, b) => a - b);
+  const W = 320, H = 74, x = (h) => (h - hrs[0]) / (hrs.at(-1) - hrs[0]) * W, y = (s) => H - (Math.min(90, Math.max(20, s)) - 20) / 70 * H;
+  const pts = hrs.map((h) => `${x(h).toFixed(1)},${y(d.scores[h]).toFixed(1)}`).join(' ');
+  const goY = y(55);
+  const t = d.tide;
+  const band = t?.start && t.start < hrs.at(-1)
+    ? `<rect x="${x(Math.max(t.start, hrs[0]))}" y="0" width="${x(Math.min(t.end, hrs.at(-1))) - x(Math.max(t.start, hrs[0]))}" height="${H}" rx="6" fill="#e6f3f7"/>` : '';
+  const peak = hrs.reduce((a, h) => d.scores[h] > d.scores[a] ? h : a, hrs[0]);
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    ${band}
+    <line x1="0" x2="${W}" y1="${goY}" y2="${goY}" stroke="#d9dcdf" stroke-dasharray="3 4"/>
+    <polyline points="${pts}" fill="none" stroke="#13202a" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    <circle cx="${x(peak)}" cy="${y(d.scores[peak])}" r="4" fill="#13202a"/>
+  </svg>`;
+}
+
+function render(first) {
+  const d = DAYS[sel];
+  const s = d.swell;
+  set('date', d.date);
+  set('verdict', VERDICT[d.call]);
+  set('badge', badge(d));
+  set('metaA', `<b>${s.height}m</b> at ${s.period}s · ${s.wind} km/h wind<br>Best window <b>${windowText(d)}</b>`);
+  set('bigB', d.avg);
+  $$('bigB').forEach((el) => el.className = 'big' + (tone(d.call) === 'skip' ? ' skip' : ''));
+  set('metaB', `${s.height}m · ${s.period}s · ${s.wind} km/h`);
+  set('windowB', `Best window <b>${windowText(d)}</b> · high tide ${d.tide?.ht ?? '—'}`);
+  set('bigC', `${d.avg}<small>/100</small>`);
+  set('verdictC', `${VERDICT[d.call]} <span style="color:var(--muted);font-weight:500">${s.type}</span>`);
+  set('factsC', `<b>${s.height}m</b> swell<br><b>${s.period}s</b> period<br><b>${s.wind}</b> km/h wind`);
+  set('windowC', windowText(d));
+  set('chartC', chart(d));
+  if (first) { paintArt(); paintPickers(); }
+}
+
+load();
+</script>
+</body>
+</html>
