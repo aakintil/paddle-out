@@ -28,6 +28,8 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Quick start, long soft landing: used for every day-to-day change so it all settles together. */
+  --smooth: cubic-bezier(0.32, 0.72, 0, 1);
   --ink: #13202a;
   --muted: #8a9298;
   --line: #eeece7;
@@ -45,7 +47,7 @@ html, body {
   overscroll-behavior: none; /* no bounce or pull-to-refresh on the shell */
   font-family: 'Hanken Grotesk', sans-serif; color: var(--ink);
   background: var(--bg);
-  transition: background 0.6s var(--ease);
+  transition: background 0.9s var(--smooth);
 }
 button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
 
@@ -68,9 +70,11 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .screen {
   position: relative; width: 100%; height: 100%;
   display: flex; flex-direction: column;
-  overflow: hidden;
+  /* clip, not just hidden: a hidden box can still be scrolled by focus or
+     scroll-into-view, which would lift the parked report sheet into sight. */
+  overflow: hidden; overflow: clip;
   background: var(--bg); color: var(--fg);
-  transition: background 0.6s var(--ease), color 0.6s var(--ease);
+  transition: background 0.9s var(--smooth), color 0.9s var(--smooth);
 }
 /* On anything wider than a phone, the app reads as a phone-shaped card
    in the middle of a neutral page, rather than stretching edge to edge. */
@@ -89,64 +93,73 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
   text-align: center;
 }
 .spot { font-family: 'Titan One', sans-serif; font-size: 15px; }
+/* Swappable slots: the old and new text share one grid cell, so one can
+   slide out while the other slides in, with no blank moment between. */
+.sw { display: grid; }
+.sw > .ly { grid-area: 1 / 1; min-width: 0; }
 .when { font-size: 13px; font-weight: 600; opacity: 0.6; margin-top: 2px; }
 .when .stale { color: #c8553d; opacity: 1; }
 .verdict {
   font-family: 'Titan One', sans-serif;
-  font-size: clamp(44px, 14vw, 56px); line-height: 0.95;
-  margin-top: 16px; white-space: nowrap;
+  font-size: clamp(44px, 14vw, 56px); line-height: 1.05; font-weight: 400;
+  margin-top: 12px; white-space: nowrap;
 }
 .rating {
   display: inline-flex; align-items: baseline; gap: 2px; margin-top: 14px;
   background: #fff; color: var(--ink); border-radius: 20px; padding: 8px 16px 6px;
   box-shadow: 0 6px 20px rgba(0,0,0,0.08);
 }
-.rating b { font-family: 'Titan One', sans-serif; font-weight: 400; font-size: 40px; line-height: 1; }
+.rating b {
+  font-family: 'Titan One', sans-serif; font-weight: 400; font-size: 40px; line-height: 1;
+  font-variant-numeric: tabular-nums; min-width: 2ch; text-align: center; /* steady while the number rolls */
+  transition: color 0.5s var(--smooth);
+}
 .rating small { font-size: 14px; font-weight: 700; color: var(--muted); }
 .rating.go b { color: var(--go-ink); }
 .rating.maybe b { color: var(--maybe-ink); }
 .rating.skip b { color: var(--skip-ink); }
 @media (max-height: 700px) {
   .top { padding-top: calc(env(safe-area-inset-top) + 16px); }
-  .verdict { font-size: 44px; margin-top: 10px; }
+  .verdict { font-size: 44px; margin-top: 8px; }
   .rating { margin-top: 10px; padding: 6px 14px 4px; }
   .rating b { font-size: 32px; }
 }
 
 /* ───────── Illustration ───────── */
-/* Fills whatever height is left. The card overlaps its bottom edge, and its
-   top edge fades into the sky colour. Two layers cross-dissolve so there's
-   never a blank frame between days. */
+/* Fills the whole screen, behind the title and the card. It fades into the
+   sky behind the date line and again below the card's top; placeArt() sets
+   where those fades sit (--fa, --fb, --fc), and sizes and places each image
+   so its focal point (FOCUS below) lands in the open space between the score
+   and the card. The pan layer drifts a few pixels per day. */
 .art {
-  flex: 1; min-height: 0; position: relative;
-  margin-bottom: -64px;
+  position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent var(--fa, 90px), #000 var(--fb, 260px), #000 var(--fc, 560px), transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent var(--fa, 90px), #000 var(--fb, 260px), #000 var(--fc, 560px), transparent 100%);
 }
-.art img {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18%);
-          mask-image: linear-gradient(to bottom, transparent 0, #000 18%);
-  opacity: 0; transition: opacity 0.6s var(--ease);
-}
-.art img.on { opacity: 1; }
+.pan { position: absolute; inset: 0; transition: transform 0.9s var(--smooth); }
+.pan img { position: absolute; display: block; }
 
 /* ───────── The card ───────── */
 /* A fixed height, and every row in it always exists, so it never jumps when
-   you change days: only the words inside change. */
+   you change days: only the words inside change. It floats, inset on every
+   side with a deep soft shadow, so the art reads as carrying on under it. */
 .card {
   flex-shrink: 0; position: relative; z-index: 3; height: 300px;
-  margin: 0 12px calc(env(safe-area-inset-bottom) + 12px);
-  background: #fff; color: var(--ink); border-radius: 32px; padding: 18px 20px 16px;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.10);
+  margin: auto 16px calc(env(safe-area-inset-bottom) + 16px);
+  background: #fff; color: var(--ink); border-radius: 30px; padding: 18px 18px 14px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06), 0 24px 60px rgba(10,20,30,0.28);
   display: flex; flex-direction: column;
 }
 .facts { display: grid; grid-template-columns: 1.35fr 1fr 0.8fr; gap: 8px; height: 40px; }
+.fact { overflow: hidden; }
 .fact .k { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .fact .v { font-size: 15px; font-weight: 700; margin-top: 3px; white-space: nowrap; }
 .fact .v.none { color: var(--muted); font-weight: 500; }
 
 /* The hint row: next good day, a better day, or "best of the lot". */
+.hint-slot { margin-top: 12px; height: 42px; flex-shrink: 0; overflow: hidden; border-radius: 14px; }
 .hint {
-  margin-top: 12px; height: 42px; flex-shrink: 0; width: 100%;
+  height: 42px; width: 100%;
   display: flex; justify-content: space-between; align-items: center;
   border: 0; text-align: left; border-radius: 14px; padding: 0 14px;
   font-size: 14px; font-weight: 700; white-space: nowrap;
@@ -156,24 +169,29 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .hint.flat { background: var(--tint); color: var(--muted); cursor: default; font-weight: 600; }
 .hint.best { background: var(--go-soft); color: var(--go-ink); cursor: default; }
 
-/* 10 days as score bars, so the fortnight reads at a glance. */
-.strip { display: grid; grid-template-columns: repeat(10, 1fr); margin: 8px -8px 0; }
+/* 10 days as score bars, so the fortnight reads at a glance. One highlight
+   (the pill) glides to the chosen day. */
+.strip { position: relative; display: grid; grid-template-columns: repeat(10, 1fr); margin: 8px -6px 0; }
+.pill {
+  position: absolute; top: 0; bottom: 0; left: 0; z-index: 0; border-radius: 14px; background: var(--tint);
+  transition: transform 0.6s var(--smooth);
+}
 .d {
-  border: 0; background: none; cursor: pointer;
+  position: relative; z-index: 1; border: 0; background: none; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding: 6px 0 5px; border-radius: 14px;
-  transition: background 0.3s var(--ease), transform 0.15s var(--ease);
+  transition: transform 0.15s var(--ease);
 }
 .d:active { transform: scale(0.94); }
 .d .bar-wrap { height: 32px; display: flex; align-items: flex-end; }
-.d .bar { width: 10px; border-radius: 5px; transition: height 0.4s var(--ease); }
+.d .bar { width: 10px; border-radius: 5px; transform-origin: bottom; transition: transform 0.4s var(--smooth); }
+.d.sel .bar { transform: scaleX(1.2); }
 .bar.go { background: var(--go); } .bar.maybe { background: var(--maybe); } .bar.skip { background: var(--skip); }
 .d .n { font-size: 13px; font-weight: 800; }
 .d .l { font-size: 10px; font-weight: 600; color: var(--muted); }
-.d.sel { background: var(--tint); }
 .d.early .bar { opacity: 0.4; }
 .d.early .n, .d.early .l { color: #b8bcc0; }
-.early-row { display: grid; grid-template-columns: repeat(10, 1fr); margin: 2px -8px 0; height: 16px; }
+.early-row { display: grid; grid-template-columns: repeat(10, 1fr); margin: 2px -6px 0; height: 16px; }
 .early-row span {
   text-align: center; border-top: 1.5px dashed #e1ded6; padding-top: 3px;
   font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #b0b4b8;
@@ -185,8 +203,6 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 }
 .cta:active { transform: scale(0.98); }
 
-.fade { transition: opacity 0.2s var(--ease); }
-.fade.out { opacity: 0; }
 
 /* ───────── Surf report sheet ───────── */
 .scrim {
@@ -196,7 +212,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .sheet {
   position: absolute; left: 0; right: 0; bottom: 0; top: calc(env(safe-area-inset-top) + 48px); z-index: 10;
   background: #fff; color: var(--ink); border-radius: 32px 32px 0 0;
-  transform: translateY(102%); transition: transform 0.5s var(--ease);
+  transform: translateY(102%); transition: transform 0.55s var(--smooth);
   display: flex; flex-direction: column;
 }
 .screen.open .sheet { transform: none; }
@@ -273,12 +289,17 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 }
 @keyframes shimmer { 0% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
 .skel-card {
-  margin: auto 12px calc(env(safe-area-inset-bottom) + 12px); align-self: stretch;
-  height: 300px; border-radius: 32px; background: #fff;
-  padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
+  margin: auto 16px calc(env(safe-area-inset-bottom) + 16px); align-self: stretch;
+  height: 300px; border-radius: 30px; background: #fff;
+  padding: 18px; display: flex; flex-direction: column; gap: 14px;
 }
 .skel-card .skel { background: #eee; }
 .skel-card .shimmer { background: linear-gradient(100deg, #eee 30%, #f6f6f6 50%, #eee 70%); background-size: 200% 100%; }
+
+/* With reduced motion on, changes are instant swaps (the JS skips its animations too). */
+@media (prefers-reduced-motion: reduce) {
+  .pan, .pill, .d .bar, .sheet, .scrim, .skeleton, .screen, html, body { transition: none !important; }
+}
 </style>
 </head>
 <body>
@@ -298,10 +319,20 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     </div>
   </div>
 
-  <header class="top" id="top"></header>
-  <div class="art" id="art"></div>
+  <div class="art" id="art" aria-hidden="true"><div class="pan" id="pan"></div></div>
+  <header class="top" id="top">
+    <div class="spot">Takwa Bay</div>
+    <div class="when sw" id="when"></div>
+    <h1 class="verdict sw" id="verdict"></h1>
+    <div class="rating" id="rating"><b></b><small>/100</small></div>
+  </header>
   <section class="card" id="card" aria-label="Forecast details">
-    <div class="fade" id="card-text"></div>
+    <div class="facts">
+      <div class="fact"><div class="k">Best time</div><div class="sw" id="f-best"></div></div>
+      <div class="fact"><div class="k">Swell</div><div class="sw" id="f-swell"></div></div>
+      <div class="fact"><div class="k">Wind</div><div class="sw" id="f-wind"></div></div>
+    </div>
+    <div class="hint-slot sw" id="hint"></div>
     <div class="strip" id="strip" role="group" aria-label="Choose a day"></div>
     <div class="early-row" id="early-row"></div>
     <button class="cta" id="cta" onclick="openReport()">Full surf report</button>
@@ -394,13 +425,21 @@ async function loadForecast() {
   }
 }
 
-function preloadArt() {
-  return Promise.all(Object.values(ART).map((name) => new Promise((resolve) => {
+const artName = (i) => ART[DAYS[i].call] || 'skip-flat';
+const artSrc = (name) => `assets/conditions/${name}.webp`;
+
+// Resolves when one image has loaded (or failed, or taken too long).
+function loadImage(src, timeout = 6000) {
+  return new Promise((resolve) => {
     const img = new Image();
     img.onload = img.onerror = resolve;
-    img.src = `assets/conditions/${name}.webp`;
-  })));
+    setTimeout(resolve, timeout);
+    img.src = src;
+  });
 }
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ───────── Words ───────── */
 
@@ -450,63 +489,158 @@ function hintHTML(i) {
   return `<div class="hint best">★ Best day of the next ${DAYS.length}</div>`;
 }
 
-/* ───────── Painting ───────── */
+/* ───────── Illustration ───────── */
 
-function paintArt() {
-  const name = ART[DAYS[sel].call] || 'skip-flat';
-  const sky = SKY[name];
-  const root = document.documentElement.style;
-  root.setProperty('--bg', sky);
-  root.setProperty('--fg', DARK_SKY.has(name) ? '#f3f1ea' : 'var(--ink)');
-  document.querySelector('meta[name="theme-color"]').setAttribute('content', sky);
+// The main subject of each illustration, as fractions of its width and
+// height, and how big to draw it relative to the screen's height. placeArt()
+// lines that point up with the open space between the score and the card.
+const FOCUS = {
+  'go-now-big-swell':              { x: 0.52, y: 0.58, s: 0.76 }, // surfer in the curl
+  'go-now-dawn-patrol':            { x: 0.50, y: 0.47, s: 0.80 }, // the sun on the horizon
+  'worth-planning-small-rideable': { x: 0.45, y: 0.52, s: 0.70 }, // surfer and board
+  'marginal-wind-chop':            { x: 0.50, y: 0.45, s: 0.90 }, // all texture
+  'too-big-oversized-swell':       { x: 0.36, y: 0.80, s: 0.72 }, // the small surfer under the wave
+  'too-small':                     { x: 0.42, y: 0.58, s: 0.70 }, // surfer waiting
+  'skip-flat':                     { x: 0.47, y: 0.60, s: 0.70 }, // board on the sand
+  'skip-stormy':                   { x: 0.50, y: 0.48, s: 0.85 }, // horizon and breaking crest
+};
+const DRIFT_PX = 5;   // how far the art pans per day, like moving along the coast
+const SPARE_PX = 30;  // extra image width on each side, so the drift never shows an edge
 
-  const box = document.getElementById('art');
-  const src = `assets/conditions/${name}.webp`;
-  const current = box.querySelector('img.on');
-  if (current && current.getAttribute('src') === src) return;
+function placeArt(img) {
+  const screen = document.getElementById('screen');
+  const box = screen.getBoundingClientRect();
+  const W = screen.clientWidth, H = screen.clientHeight;
+  const y = (id, edge) => document.getElementById(id).getBoundingClientRect()[edge] - box.top;
+  const when = y('when', 'bottom'), rating = y('rating', 'bottom'), card = y('card', 'top');
+  const target = rating + (card - rating) * 0.55;
+
+  const f = FOCUS[img.dataset.art] || { x: 0.5, y: 0.5, s: 0.8 };
+  const size = Math.max(f.s * H, W + 2 * SPARE_PX);
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+  const left = clamp(W / 2 - f.x * size, W - size + SPARE_PX, -SPARE_PX);
+  // Keep the image's top edge inside the faded zone and its bottom below the card's top.
+  const top = clamp(target - f.y * size, card + 60 - size, when);
+  Object.assign(img.style, { left: `${left}px`, top: `${top}px`, width: `${size}px`, height: `${size}px` });
+
+  const art = document.getElementById('art').style;
+  art.setProperty('--fa', `${when}px`);
+  art.setProperty('--fb', `${rating + 24}px`);
+  art.setProperty('--fc', `${card + 50}px`);
+}
+const placeAllArt = () => document.querySelectorAll('#pan img').forEach(placeArt);
+window.addEventListener('resize', placeAllArt);
+
+function addArt(i) {
   const img = document.createElement('img');
-  img.src = src; img.alt = '';
-  box.appendChild(img);
-  img.getBoundingClientRect(); // flush layout so the fade-in transition plays
-  img.classList.add('on');
-  if (current) {
-    current.classList.remove('on');
-    setTimeout(() => current.remove(), 700);
-  }
+  img.dataset.art = artName(i);
+  img.src = artSrc(img.dataset.art); img.alt = '';
+  document.getElementById('pan').appendChild(img);
+  placeArt(img);
+  return img;
 }
 
-function paintText() {
-  const d = DAYS[sel];
-  const s = d.swell;
-  const best = bestTime(d);
+// Dissolve: the new illustration fades in over the old one, settling from a
+// slight zoom. The old one stays solid underneath until it's covered, so the
+// sky never shows through halfway.
+function changeArt(i) {
+  const old = [...document.querySelectorAll('#pan img')];
+  const img = addArt(i);
+  const done = () => old.forEach((o) => o.remove());
+  if (reducedMotion()) return done();
+  old.forEach((o) => o.getAnimations().forEach((a) => a.finish()));
+  img.animate([{ opacity: 0, transform: 'scale(1.05)' }, { opacity: 1, transform: 'none' }], { duration: 900, easing: SMOOTH })
+    .finished.then(done).catch(() => {});
+}
 
-  document.getElementById('top').innerHTML = `
-    <div class="fade">
-      <div class="spot">Takwa Bay</div>
-      <div class="when">${whenLabel(sel)}${sel === 0 ? updatedLabel() : ''}</div>
-      <h1 class="verdict">${VERDICT[d.call] || 'Stay home.'}</h1>
-      <div class="rating ${tone(d.call)}" aria-label="Score ${d.avg} out of 100"><b>${d.avg}</b><small>/100</small></div>
-    </div>`;
+function paintSky() {
+  const name = artName(sel);
+  const root = document.documentElement.style;
+  root.setProperty('--bg', SKY[name]);
+  root.setProperty('--fg', DARK_SKY.has(name) ? '#f3f1ea' : 'var(--ink)');
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', SKY[name]);
+}
 
-  document.getElementById('card-text').innerHTML = `
-    <div class="facts">
-      <div class="fact"><div class="k">Best time</div>${best ? `<div class="v">${best}</div>` : '<div class="v none">No good window</div>'}</div>
-      <div class="fact"><div class="k">Swell</div><div class="v">${s.height}m · ${Math.round(s.period)}s</div></div>
-      <div class="fact"><div class="k">Wind</div><div class="v">${windWord(s.wind)}</div></div>
-    </div>
-    ${hintHTML(sel)}`;
+/* ───────── Text ───────── */
 
+const SMOOTH = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const EASE_IN_OUT = 'cubic-bezier(0.65, 0, 0.35, 1)';
+
+function texts(i) {
+  const d = DAYS[i], s = d.swell, best = bestTime(d);
+  return {
+    when: `${whenLabel(i)}${i === 0 ? updatedLabel() : ''}`,
+    verdict: VERDICT[d.call] || 'Stay home.',
+    best: best ? `<div class="v">${best}</div>` : '<div class="v none">No good window</div>',
+    swell: `<div class="v">${s.height}m · ${Math.round(s.period)}s</div>`,
+    wind: `<div class="v">${windWord(s.wind)}</div>`,
+    hint: hintHTML(i),
+  };
+}
+const SLOTS = { when: 'when', verdict: 'verdict', best: 'f-best', swell: 'f-swell', wind: 'f-wind', hint: 'hint' };
+
+function putText(id, html) {
+  document.getElementById(id).innerHTML = `<div class="ly">${html}</div>`;
+}
+
+// The old text slides out while the new slides in, at the same time, in the
+// same spot: never a blank moment, never a pop.
+function swapText(id, html, { dx = 0, dy = 0, delay = 0 } = {}) {
+  const slot = document.getElementById(id);
+  const old = [...slot.children].filter((l) => !l.classList.contains('leaving'));
+  const neu = document.createElement('div');
+  neu.className = 'ly'; neu.innerHTML = html;
+  slot.appendChild(neu);
+  if (reducedMotion()) return old.forEach((l) => l.remove());
+  old.forEach((l) => {
+    l.classList.add('leaving');
+    l.setAttribute('aria-hidden', 'true');
+    l.style.pointerEvents = 'none';
+    l.getAnimations().forEach((a) => a.pause());
+    const from = getComputedStyle(l).opacity;
+    l.animate([{ opacity: from, transform: 'none' }, { opacity: 0, transform: `translate(${-dx}px, ${-dy}px)` }],
+      { duration: 380, delay, easing: EASE_IN_OUT, fill: 'forwards' }).finished.then(() => l.remove()).catch(() => {});
+  });
+  neu.animate([{ opacity: 0, transform: `translate(${dx}px, ${dy}px)` }, { opacity: 1, transform: 'none' }],
+    { duration: 520, delay: delay + 60, easing: SMOOTH, fill: 'backwards' });
+}
+
+// The score rolls from the old number to the new one.
+let countToken = 0;
+function paintRating(i, animate) {
+  const d = DAYS[i], el = document.getElementById('rating');
+  el.className = `rating ${tone(d.call)}`;
+  el.setAttribute('aria-label', `Score ${d.avg} out of 100`);
+  const b = el.querySelector('b');
+  const from = Number(b.textContent) || d.avg, to = d.avg, token = ++countToken;
+  if (!animate || reducedMotion() || from === to) { b.textContent = to; return; }
+  const t0 = performance.now();
+  const step = (t) => {
+    if (token !== countToken) return;
+    const p = Math.min(1, (t - t0) / 600);
+    const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+    b.textContent = Math.round(from + (to - from) * e);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function paintSheet() {
   const sheet = document.getElementById('sheet');
   const scroll = sheet.querySelector('.sh-body')?.scrollTop ?? 0;
-  sheet.innerHTML = reportHTML(d);
+  sheet.innerHTML = reportHTML(DAYS[sel]);
   sheet.querySelector('.sh-body').scrollTop = scroll;
 }
 
-function paintStrip() {
-  document.getElementById('strip').innerHTML = DAYS.map((d, i) => {
+/* ───────── Day strip ───────── */
+
+// Built once; choosing a day only moves the pill and marks the button.
+function buildStrip() {
+  const strip = document.getElementById('strip');
+  strip.innerHTML = `<div class="pill" id="pill" style="width:${100 / DAYS.length}%"></div>` + DAYS.map((d, i) => {
     const h = Math.max(4, Math.round((Math.min(90, Math.max(20, d.avg)) - 20) / 70 * 32));
-    return `<button class="d${isEarly(i) ? ' early' : ''}${i === sel ? ' sel' : ''}" onclick="selectDay(${i})"
-        aria-pressed="${i === sel}" aria-label="${dayName(i)}, ${VERDICT[d.call] || ''} ${d.avg} out of 100">
+    return `<button class="d${isEarly(i) ? ' early' : ''}" onclick="selectDay(${i})"
+        aria-pressed="false" aria-label="${dayName(i)}, ${VERDICT[d.call] || ''} ${d.avg} out of 100">
       <span class="bar-wrap"><span class="bar ${tone(d.call)}" style="height:${h}px"></span></span>
       <span class="n">${d.avg}</span>
       <span class="l">${i === 0 ? 'Today' : d.day}</span>
@@ -514,7 +648,7 @@ function paintStrip() {
   }).join('');
   // One column per day: usually 10, fewer if the pipeline dropped days with no data.
   const columns = `repeat(${DAYS.length}, 1fr)`;
-  document.getElementById('strip').style.gridTemplateColumns = columns;
+  strip.style.gridTemplateColumns = columns;
   const early = document.getElementById('early-row');
   early.style.gridTemplateColumns = columns;
   early.innerHTML = DAYS.length > EARLY_LOOK_FROM
@@ -522,17 +656,40 @@ function paintStrip() {
     : '';
 }
 
+function markDay(i) {
+  document.getElementById('pill').style.transform = `translateX(${i * 100}%)`;
+  document.querySelectorAll('.d').forEach((b, n) => {
+    b.classList.toggle('sel', n === i);
+    b.setAttribute('aria-pressed', String(n === i));
+  });
+  const drift = (i - (DAYS.length - 1) / 2) * -DRIFT_PX;
+  document.getElementById('pan').style.transform = `translateX(${drift}px)`;
+}
+
+/* ───────── Changing day ───────── */
+
 function selectDay(i) {
   if (i === sel) return;
+  const from = sel;
+  const dir = Math.sign(i - from) || 1; // card text drifts the way you moved along the strip
+  const artChanges = artName(i) !== artName(from);
   sel = i;
-  paintArt();
-  paintStrip();
-  const fading = document.querySelectorAll('.fade');
-  fading.forEach((el) => el.classList.add('out'));
-  setTimeout(() => {
-    paintText();
-    document.querySelectorAll('.fade').forEach((el) => el.classList.remove('out'));
-  }, 160);
+  markDay(i);
+  paintSky();
+  if (artChanges) changeArt(i);
+  // When the illustration changes, the words wait a beat so they land with it.
+  const lag = artChanges ? 120 : 0;
+  const a = texts(from), b = texts(i);
+  const motion = {
+    when: { dy: 8, delay: lag }, verdict: { dy: 14, delay: lag + 40 },
+    best: { dx: 18 * dir, delay: lag }, swell: { dx: 18 * dir, delay: lag + 30 },
+    wind: { dx: 18 * dir, delay: lag + 60 }, hint: { dx: 18 * dir, delay: lag + 90 },
+  };
+  for (const key of Object.keys(SLOTS)) {
+    if (a[key] !== b[key]) swapText(SLOTS[key], b[key], motion[key]); // unchanged lines stay still
+  }
+  paintRating(i, true);
+  paintSheet();
 }
 
 /* ───────── Full surf report ───────── */
@@ -638,16 +795,33 @@ function reportHTML(d) {
 
 /* ───────── Start ───────── */
 
+// Show the page as soon as the forecast and today's illustration are in;
+// the other seven load in the background.
 async function init() {
-  const minSkeleton = new Promise((resolve) => setTimeout(resolve, 500)); // avoid a one-frame flash on a fast load
+  const minSkeleton = wait(500); // avoid a one-frame flash on a fast load
   await loadForecast();
-  await preloadArt();
   sel = 0;
-  paintArt();
-  paintText();
-  paintStrip();
-  await minSkeleton;
+  buildStrip();
+  const t = texts(0);
+  for (const key of Object.keys(SLOTS)) putText(SLOTS[key], t[key]);
+  paintRating(0, false);
+  paintSky();
+  paintSheet();
+  markDay(0);
+  await Promise.all([loadImage(artSrc(artName(0))), document.fonts?.ready, minSkeleton]);
+  const img = addArt(0);
   document.getElementById('skeleton').classList.add('hide');
+  Object.values(ART).forEach((name) => loadImage(artSrc(name)));
+
+  if (reducedMotion()) return;
+  // Entrance: the art settles, the title rises line by line, the card lifts in.
+  img.animate([{ opacity: 0, transform: 'scale(1.06)' }, { opacity: 1, transform: 'none' }], { duration: 1000, easing: SMOOTH, fill: 'backwards' });
+  [...document.getElementById('top').children].forEach((el, n) => el.animate(
+    [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 600, delay: 120 + n * 70, easing: SMOOTH, fill: 'backwards' }));
+  document.getElementById('card').animate(
+    [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 700, delay: 200, easing: SMOOTH, fill: 'backwards' });
 }
 init();
 </script>

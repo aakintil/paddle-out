@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paddle Out — transitions, live vs proposed (2026-12-09)</title>
+<link href="https://fonts.googleapis.com/css2?family=Titan+One&family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --ink: #13202a; --muted: #8a9298; --line: #eeece7; --tint: #f6f3ec;
+  --go: #1688a8; --go-ink: #0f6684; --go-soft: #eef6f8;
+  --maybe: #e6a43a; --maybe-ink: #a86d10;
+  --skip: #c9cdd1; --skip-ink: #8a9298; --bad: #c8553d;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --k: 1; /* slow-motion multiplier for CSS transitions */
+}
+body.slow { --k: 4; }
+body { font-family: 'Hanken Grotesk', sans-serif; color: var(--ink); background: #1b1d20; min-height: 100vh; padding: 36px 24px 60px; }
+button { font: inherit; color: inherit; }
+.intro { max-width: 900px; margin: 0 auto 22px; color: #e8e8e8; }
+.intro h1 { font-family: 'Titan One'; font-size: 28px; font-weight: 400; margin-bottom: 8px; }
+.intro p { color: #9aa0a6; font-size: 15px; line-height: 1.55; }
+.intro b { color: #d8dcdf; }
+.controls { max-width: 900px; margin: 0 auto 26px; display: flex; gap: 8px; flex-wrap: wrap; }
+.controls button {
+  border: 1px solid #3a3e43; background: none; color: #dfe3e6; border-radius: 999px;
+  padding: 8px 14px; font-size: 14px; cursor: pointer;
+}
+.controls button:hover { background: #2a2d31; }
+.controls button.on { background: #e8e8e8; color: #13202a; border-color: #e8e8e8; }
+.board { display: flex; gap: 48px; justify-content: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.col-label { color: #e8e8e8; text-align: center; max-width: 380px; }
+.col-label b { font-family: 'Titan One'; font-weight: 400; font-size: 18px; display: block; }
+.col-label span { color: #8a9096; font-size: 13px; line-height: 1.45; }
+.timer { font-size: 12px; color: #8a9096; margin-top: 4px; min-height: 16px; }
+
+/* ── Phone: the live page's layout, scoped to one frame ── */
+.phone {
+  --bg: #fbe4bd; --fg: var(--ink);
+  width: 375px; height: 812px; border-radius: 44px; overflow: hidden; position: relative;
+  display: flex; flex-direction: column;
+  background: var(--bg); color: var(--fg);
+  box-shadow: 0 0 0 10px #050505, 0 30px 80px rgba(0,0,0,0.5);
+  transition: background calc(0.6s * var(--k)) var(--ease), color calc(0.6s * var(--k)) var(--ease);
+}
+.top { flex-shrink: 0; position: relative; z-index: 2; padding: 56px 20px 0; text-align: center; }
+.spot { font-family: 'Titan One'; font-size: 15px; }
+.when { font-size: 13px; font-weight: 600; opacity: 0.6; margin-top: 2px; }
+.verdict { font-family: 'Titan One'; font-size: 52px; line-height: 0.95; margin-top: 16px; white-space: nowrap; font-weight: 400; }
+.rating {
+  display: inline-flex; align-items: baseline; gap: 2px; margin-top: 14px;
+  background: #fff; color: var(--ink); border-radius: 20px; padding: 8px 16px 6px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+}
+.rating b { font-family: 'Titan One'; font-weight: 400; font-size: 40px; line-height: 1; transition: color calc(0.4s * var(--k)); }
+.rating small { font-size: 14px; font-weight: 700; color: var(--muted); }
+.rating.go b { color: var(--go-ink); } .rating.maybe b { color: var(--maybe-ink); } .rating.skip b { color: var(--skip-ink); }
+.art { flex: 1; min-height: 0; position: relative; margin-bottom: -64px; }
+.art img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 18%);
+}
+/* Live: both layers fade at once (the dip shows the sky through both). */
+.live .art img { opacity: 0; transition: opacity calc(0.6s * var(--k)) var(--ease); }
+.live .art img.on { opacity: 1; }
+
+.card {
+  flex-shrink: 0; position: relative; z-index: 3; height: 300px; margin: 0 12px 12px;
+  background: #fff; color: var(--ink); border-radius: 32px; padding: 18px 20px 16px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.10); display: flex; flex-direction: column;
+}
+.facts { display: grid; grid-template-columns: 1.35fr 1fr 0.8fr; gap: 8px; height: 40px; }
+.fact .k { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.fact .v { font-size: 15px; font-weight: 700; margin-top: 3px; white-space: nowrap; }
+.fact .v.none { color: var(--muted); font-weight: 500; }
+.hint-slot { margin-top: 12px; height: 42px; flex-shrink: 0; }
+.hint {
+  height: 42px; width: 100%; display: flex; justify-content: space-between; align-items: center;
+  border: 0; text-align: left; border-radius: 14px; padding: 0 14px;
+  font-size: 14px; font-weight: 700; white-space: nowrap;
+  background: var(--go-soft); color: var(--go-ink); cursor: pointer;
+}
+.hint span { font-weight: 500; color: #4d8597; }
+.hint.flat { background: var(--tint); color: var(--muted); cursor: default; font-weight: 600; }
+.hint.best { cursor: default; }
+.strip { position: relative; display: grid; margin: 8px -8px 0; }
+.d {
+  position: relative; z-index: 1; border: 0; background: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 5px; border-radius: 14px;
+}
+.d .bar-wrap { height: 32px; display: flex; align-items: flex-end; }
+.d .bar { width: 10px; border-radius: 5px; }
+.bar.go { background: var(--go); } .bar.maybe { background: var(--maybe); } .bar.skip { background: var(--skip); }
+.d .n { font-size: 13px; font-weight: 800; }
+.d .l { font-size: 10px; font-weight: 600; color: var(--muted); }
+.d.early .bar { opacity: 0.4; } .d.early .n, .d.early .l { color: #b8bcc0; }
+.live .d.sel { background: var(--tint); }
+/* Proposed: one highlight that slides between days. */
+.pill {
+  position: absolute; top: 0; bottom: 0; left: 0; z-index: 0; border-radius: 14px; background: var(--tint);
+  transition: transform calc(0.45s * var(--k)) cubic-bezier(0.34, 1.25, 0.64, 1);
+}
+.early-row { display: grid; margin: 2px -8px 0; height: 16px; }
+.early-row span { text-align: center; border-top: 1.5px dashed #e1ded6; padding-top: 3px; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #b0b4b8; }
+.cta { margin-top: auto; width: 100%; border: 0; border-radius: 999px; cursor: pointer; background: var(--ink); color: #fff; padding: 16px; font-weight: 700; font-size: 15px; }
+
+.live .fade { transition: opacity calc(0.2s * var(--k)) var(--ease); }
+.live .fade.out { opacity: 0; }
+
+/* Sheet */
+.scrim { position: absolute; inset: 0; z-index: 9; background: rgba(10,15,20,0.35); opacity: 0; pointer-events: none; transition: opacity calc(0.4s * var(--k)) var(--ease); }
+.sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; top: 48px; z-index: 10;
+  background: #fff; color: var(--ink); border-radius: 32px 32px 0 0;
+  transform: translateY(102%); display: flex; flex-direction: column;
+  transition: transform calc(0.5s * var(--k)) var(--ease);
+}
+.proposed .sheet { transition: transform calc(0.55s * var(--k)) cubic-bezier(0.32, 0.72, 0, 1); }
+.phone.open .sheet { transform: none; }
+.phone.open .scrim { opacity: 1; pointer-events: auto; }
+.sh-head { padding: 22px 20px 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid var(--line); }
+.sh-head .t { font-family: 'Titan One'; font-weight: 400; font-size: 26px; line-height: 1; }
+.sh-head .s { font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 6px; }
+.close { flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; background: var(--tint); font-size: 16px; }
+.sh-body { overflow-y: auto; padding: 8px 20px 32px; scrollbar-width: none; }
+.sec { padding: 18px 0; border-bottom: 1px solid var(--line); }
+.sec-k { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.sec-t { font-size: 17px; font-weight: 800; margin-top: 4px; }
+.hours { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 96px; margin-top: 14px; align-items: end; }
+.hours .h { border-radius: 4px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.tile { background: var(--tint); border-radius: 16px; padding: 12px 14px; }
+.tile .k { font-size: 11px; font-weight: 700; color: var(--muted); }
+.tile .v { font-size: 16px; font-weight: 800; margin-top: 3px; }
+
+/* Skeleton */
+.skeleton {
+  position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center;
+  padding-top: 56px; background: #fbe4bd; transition: opacity calc(0.4s * var(--k)) var(--ease);
+}
+.skeleton.hide { opacity: 0; pointer-events: none; }
+.skel { border-radius: 8px; background: linear-gradient(100deg, #f1d6a8 30%, #f7e2bd 50%, #f1d6a8 70%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+@keyframes shimmer { 0% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
+.skel-card { margin: auto 12px 12px; align-self: stretch; height: 300px; border-radius: 32px; background: #fff; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+.skel-card .skel { background: linear-gradient(100deg, #eee 30%, #f6f6f6 50%, #eee 70%); background-size: 200% 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .proposed .pill { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Transitions — live now vs proposed</h1>
+  <p>Left is <b>exactly what the live site does today</b>, copied from <code>index.html</code>. Right is the <b>proposed</b> motion. Tap any day on either phone and both change. <b>Slow motion</b> runs everything 4× slower so you can see where the live version pops. <b>Replay first load</b> uses the timings measured on the live site with an empty cache: about 4.3s before anything shows today, versus about 1.2s if the page only waits for the day's own illustration. Real art, live forecast from 9 Dec.</p>
+</div>
+<div class="controls">
+  <button onclick="replayLoad()">Replay first load</button>
+  <button id="play" onclick="togglePlay()">Play through the days</button>
+  <button id="slow" onclick="toggleSlow()">Slow motion</button>
+  <button onclick="phones.forEach((p) => p.openReport())">Open surf report</button>
+  <button onclick="fakeStorm()">Jump to a storm day</button>
+</div>
+
+<div class="board">
+  <div class="col">
+    <div class="phone live" id="live"></div>
+    <div class="col-label"><b>Live now</b><span>Everything swaps at once, on different clocks.</span><div class="timer" id="live-timer"></div></div>
+  </div>
+  <div class="col">
+    <div class="phone proposed" id="proposed"></div>
+    <div class="col-label"><b>Proposed</b><span>One choreography: art, colour, words and the day highlight move together.</span><div class="timer" id="proposed-timer"></div></div>
+  </div>
+</div>
+
+<script>
+const DATA = {"forecast":[{"date":"Wed Dec 9","label":"Today","day":"Wed","call":"GO NOW","avg":57,"swell":{"type":"Groundswell","period":10.9,"height":0.8,"wind":10,"condition":"Clean"},"tide":{"ht":"6:03pm","window":"4:33pm \u2013 6:33pm","start":16.55,"end":18.55},"wave":{"near":{"label":"Ankle","m":"0.32m","h":22},"mid":{"label":"Waist","m":"0.56m","h":38},"outer":{"label":"Waist","m":"0.8m","h":54}},"scores":{"7":57,"8":55,"9":55,"10":56,"11":54,"12":55,"13":58,"14":61,"15":61,"16":57,"17":56,"18":58},"detail":{"dir":"S","score":"57/100","temp":"32\u00b0C","crowd":"Low"},"rain":{"beach":"Dry","home":"Dry"}},{"date":"Thu Dec 10","label":"Tomorrow","day":"Thu","call":"GO NOW","avg":67,"swell":{"type":"Groundswell","period":12.8,"height":1.1,"wind":14,"condition":"Clean"},"tide":{"ht":"6:40pm","window":"5:10pm \u2013 7:10pm","start":17.17,"end":19.17},"wave":{"near":{"label":"Knee","m":"0.44m","h":30},"mid":{"label":"Waist","m":"0.77m","h":52},"outer":{"label":"Chest","m":"1.1m","h":75}},"scores":{"7":75,"8":74,"9":75,"10":76,"11":80,"12":79,"13":74,"14":69,"15":67,"16":66,"17":66,"18":67},"detail":{"dir":"SSW","score":"67/100","temp":"32\u00b0C","crowd":"Low"},"rain":{"beach":"Dry","home":"Dry"}},{"date":"Fri Dec 11","label":"Friday","day":"Fri","call":"GO NOW","avg":62,"swell":{"type":"Groundswell","period":12,"height":1.2,"wind":14,"condition":"Clean"},"tide":{"ht":"7:16pm","window":"5:46pm \u2013 7:46pm","start":17.77,"end":19.77},"wave":{"near":{"label":"Knee","m":"0.48m","h":33},"mid":{"label":"Waist","m":"0.84m","h":57},"outer":{"label":"Head","m":"1.2m","h":82}},"scores":{"7":75,"8":75,"9":75,"10":74,"11":73,"12":70,"13":67,"14":63,"15":62,"16":61,"17":61,"18":62},"detail":{"dir":"SSW","score":"62/100","temp":"31\u00b0C","crowd":"Medium"},"rain":{"beach":"Dry","home":"Dry"}},{"date":"Sat Dec 12","label":"Saturday","day":"Sat","call":"GO NOW","avg":59,"swell":{"type":"Groundswell","period":10.7,"height":1,"wind":11,"condition":"Clean"},"tide":{"ht":"7:52pm","window":"6:22pm \u2013 8:22pm","start":18.37,"end":20.37},"wave":{"near":{"label":"Knee","m":"0.4m","h":27},"mid":{"label":"Waist","m":"0.7m","h":48},"outer":{"label":"Chest","m":"1.0m","h":68}},"scores":{"7":71,"8":71,"9":69,"10":70,"11":71,"12":69,"13":65,"14":63,"15":59,"16":58,"17":58,"18":59},"detail":{"dir":"SSW","score":"59/100","temp":"31\u00b0C","crowd":"High"},"rain":{"beach":"Light","home":"Light"}},{"date":"Sun Dec 13","label":"Sunday","day":"Sun","call":"GO NOW","avg":61,"swell":{"type":"Groundswell","period":9.7,"height":1,"wind":7,"condition":"Clean"},"tide":{"ht":"7:11am","window":"5:41am \u2013 7:41am","start":5.68,"end":7.68},"wave":{"near":{"label":"Knee","m":"0.4m","h":27},"mid":{"label":"Waist","m":"0.7m","h":48},"outer":{"label":"Chest","m":"1.0m","h":68}},"scores":{"7":61,"8":61,"9":60,"10":59,"11":59,"12":59,"13":58,"14":55,"15":52,"16":50,"17":50,"18":51},"detail":{"dir":"SSW","score":"61/100","temp":"32\u00b0C","crowd":"High"},"rain":{"beach":"Light","home":"Light"}},{"date":"Mon Dec 14","label":"Monday","day":"Mon","call":"GO NOW","avg":55,"swell":{"type":"Groundswell","period":9,"height":0.9,"wind":8,"condition":"Clean"},"tide":{"ht":"7:47am","window":"6:17am \u2013 8:17am","start":6.28,"end":8.28},"wave":{"near":{"label":"Knee","m":"0.36m","h":24},"mid":{"label":"Waist","m":"0.63m","h":43},"outer":{"label":"Chest","m":"0.9m","h":61}},"scores":{"7":55,"8":54,"9":54,"10":55,"11":56,"12":54,"13":54,"14":53,"15":52,"16":51,"17":50,"18":49},"detail":{"dir":"SSW","score":"55/100","temp":"31\u00b0C","crowd":"Low"},"rain":{"beach":"Dry","home":"Dry"}},{"date":"Tue Dec 15","label":"Tuesday","day":"Tue","call":"GO NOW","avg":55,"swell":{"type":"Groundswell","period":9.1,"height":0.8,"wind":5,"condition":"Clean"},"tide":{"ht":"8:28am","window":"6:58am \u2013 8:58am","start":6.97,"end":8.97},"wave":{"near":{"label":"Ankle","m":"0.32m","h":22},"mid":{"label":"Waist","m":"0.56m","h":38},"outer":{"label":"Waist","m":"0.8m","h":54}},"scores":{"7":54,"8":55,"9":56,"10":55,"11":53,"12":51,"13":49,"14":49,"15":49,"16":49,"17":48,"18":47},"detail":{"dir":"SSW","score":"55/100","temp":"31\u00b0C","crowd":"Low"},"rain":{"beach":"Light","home":"Light"}},{"date":"Wed Dec 16","label":"Wednesday","day":"Wed","call":"WORTH PLANNING","avg":54,"swell":{"type":"Groundswell","period":9.4,"height":0.7,"wind":5,"condition":"Clean"},"tide":{"ht":"9:17am","window":"7:47am \u2013 9:47am","start":7.78,"end":9.78},"wave":{"near":{"label":"Ankle","m":"0.28m","h":19},"mid":{"label":"Knee","m":"0.49m","h":33},"outer":{"label":"Waist","m":"0.7m","h":48}},"scores":{"7":53,"8":54,"9":55,"10":54,"11":52,"12":50,"13":49,"14":48,"15":48,"16":48,"17":49,"18":49},"detail":{"dir":"SSW","score":"54/100","temp":"30\u00b0C","crowd":"Low"},"rain":{"beach":"Light","home":"Light"}},{"date":"Thu Dec 17","label":"Thursday","day":"Thu","call":"GO NOW","avg":56,"swell":{"type":"Groundswell","period":9.9,"height":0.6,"wind":3,"condition":"Clean"},"tide":{"ht":"10:19am","window":"8:49am \u2013 10:49am","start":8.82,"end":10.82},"wave":{"near":{"label":"Ankle","m":"0.24m","h":16},"mid":{"label":"Knee","m":"0.42m","h":29},"outer":{"label":"Waist","m":"0.6m","h":41}},"scores":{"7":53,"8":54,"9":56,"10":57,"11":55,"12":52,"13":50,"14":49,"15":49,"16":49,"17":49,"18":49},"detail":{"dir":"SSW","score":"56/100","temp":"30\u00b0C","crowd":"Low"},"rain":{"beach":"Light","home":"Light"}}]};
+const ART = { 'GO NOW': 'go-now-big-swell', 'DAWN PATROL': 'go-now-dawn-patrol', 'WORTH PLANNING': 'worth-planning-small-rideable', 'MARGINAL': 'marginal-wind-chop', 'TOO BIG': 'too-big-oversized-swell', 'TOO SMALL': 'too-small', 'SKIP: FLAT': 'skip-flat', 'SKIP: STORMY': 'skip-stormy' };
+const SKY = { 'go-now-big-swell': '#fbe4bd', 'go-now-dawn-patrol': '#fbe4bd', 'worth-planning-small-rideable': '#fde7c0', 'marginal-wind-chop': '#61aeac', 'too-big-oversized-swell': '#fce4ba', 'too-small': '#fce5b9', 'skip-flat': '#7ca5a0', 'skip-stormy': '#15252f' };
+const DARK_SKY = new Set(['skip-stormy']);
+const VERDICT = { 'GO NOW': 'Go surf.', 'DAWN PATROL': 'Go early.', 'WORTH PLANNING': 'Maybe.', 'MARGINAL': 'Iffy.', 'TOO BIG': 'Too big.', 'TOO SMALL': 'Too small.', 'SKIP: FLAT': 'Stay home.', 'SKIP: STORMY': 'Stay home.' };
+const REPORT_HEAD = { 'GO NOW': 'Clean, organised swell.', 'DAWN PATROL': 'Good early, fades fast.', 'WORTH PLANNING': 'Small but rideable.', 'MARGINAL': 'Choppy, not clean.', 'TOO BIG': 'Big swell, sit this one out.', 'TOO SMALL': 'Too small to ride.', 'SKIP: FLAT': 'Flat and quiet.', 'SKIP: STORMY': 'Stormy, skip it.' };
+const EARLY_LOOK_FROM = 7;
+// Measured on the live site with an empty cache (8 Dec): first illustration ~1.2s, all eight ~4.3s.
+const LOAD_ALL_ART_MS = 4300, LOAD_ONE_ART_MS = 1200;
+
+const DAYS = DATA.forecast;
+const K = () => (document.body.classList.contains('slow') ? 4 : 1);
+const tone = (c) => (c === 'GO NOW' || c === 'DAWN PATROL' ? 'go' : c === 'WORTH PLANNING' ? 'maybe' : 'skip');
+const windWord = (k) => (k <= 8 ? 'Light' : k <= 15 ? 'Moderate' : 'Strong');
+const isEarly = (i) => i >= EARLY_LOOK_FROM;
+const fmtHour = (h) => `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? 'am' : 'pm'}`;
+const dayName = (i) => DAYS[i].label || DAYS[i].day;
+const whenLabel = (i) => { const [, m, n] = DAYS[i].date.split(' '); return `${dayName(i)} · ${n} ${m}${isEarly(i) ? ' · early look' : ''}`; };
+function bestTime(d) {
+  if (tone(d.call) === 'skip') return null;
+  if (d.tide?.window?.includes('–')) return d.tide.window.replace(' – ', '–');
+  const hrs = Object.entries(d.scores || {}).map(([h, s]) => [Number(h), s]);
+  return hrs.length ? `Around ${fmtHour(hrs.reduce((a, b) => (b[1] > a[1] ? b : a))[0])}` : null;
+}
+function hintHTML(i, ph) {
+  const d = DAYS[i];
+  const later = DAYS.map((x, k) => ({ x, k })).filter(({ x, k }) => k > i && tone(x.call) === 'go');
+  if (tone(d.call) !== 'go') {
+    if (!later.length) return `<div class="hint flat">No good days in the next ${DAYS.length}</div>`;
+    const j = later[0].k;
+    return `<button class="hint" onclick="selectAll(${j})">Next good day: ${dayName(j)} <span>${DAYS[j].avg}/100 →</span></button>`;
+  }
+  const better = later.filter(({ x }) => x.avg > d.avg).sort((a, b) => b.x.avg - a.x.avg)[0];
+  if (better) return `<button class="hint" onclick="selectAll(${better.k})">Even better: ${dayName(better.k)} <span>${better.x.avg}/100 →</span></button>`;
+  return `<div class="hint best">★ Best day of the next ${DAYS.length}</div>`;
+}
+const factsHTML = (d) => {
+  const b = bestTime(d), s = d.swell;
+  return `<div class="fact"><div class="k">Best time</div>${b ? `<div class="v">${b}</div>` : '<div class="v none">No good window</div>'}</div>
+    <div class="fact"><div class="k">Swell</div><div class="v">${s.height}m · ${Math.round(s.period)}s</div></div>
+    <div class="fact"><div class="k">Wind</div><div class="v">${windWord(s.wind)}</div></div>`;
+};
+const barHeight = (avg) => Math.max(4, Math.round((Math.min(90, Math.max(20, avg)) - 20) / 70 * 32));
+function reportHTML(i) {
+  const d = DAYS[i], s = d.swell;
+  const hrs = Object.keys(d.scores || {}).map(Number).sort((a, b) => a - b);
+  const bars = hrs.map((h) => { const sc = d.scores[h]; return `<div class="h" style="height:${Math.max(4, (Math.min(90, Math.max(20, sc)) - 20) / 70 * 100)}%;background:${sc >= 55 ? 'var(--go)' : sc >= 42 ? 'var(--maybe)' : 'var(--skip)'}"></div>`; }).join('');
+  return `<div class="sh-head"><div><div class="t">${REPORT_HEAD[d.call]}</div><div class="s">${whenLabel(i)} · ${d.avg}/100</div></div><button class="close" onclick="this.closest('.phone').classList.remove('open')">✕</button></div>
+    <div class="sh-body"><div class="sec"><div class="sec-k">When to go</div><div class="sec-t">${bestTime(d) || 'No good window'}</div><div class="hours">${bars}</div></div>
+    <div class="sec"><div class="sec-k">Conditions</div><div class="tiles">
+      <div class="tile"><div class="k">Swell</div><div class="v">${s.type}</div></div><div class="tile"><div class="k">Wind</div><div class="v">${s.wind} km/h</div></div>
+      <div class="tile"><div class="k">Water</div><div class="v">${d.detail?.temp ?? '—'}</div></div><div class="tile"><div class="k">High tide</div><div class="v">${d.tide?.ht ?? '—'}</div></div>
+    </div></div></div>`;
+}
+
+const SKELETON = `<div class="skeleton">
+  <div class="skel" style="width:90px;height:16px;"></div><div class="skel" style="width:130px;height:12px;margin-top:6px;"></div>
+  <div class="skel" style="width:220px;height:50px;margin-top:16px;border-radius:12px;"></div><div class="skel" style="width:96px;height:52px;margin-top:14px;border-radius:20px;"></div>
+  <div class="skel-card"><div class="skel" style="height:40px;"></div><div class="skel" style="height:42px;border-radius:14px;"></div><div class="skel" style="height:70px;"></div><div class="skel" style="height:52px;border-radius:999px;margin-top:auto;"></div></div>
+</div>`;
+
+function setSky(root, i) {
+  const name = ART[DAYS[i].call];
+  root.style.setProperty('--bg', SKY[name]);
+  root.style.setProperty('--fg', DARK_SKY.has(name) ? '#f3f1ea' : 'var(--ink)');
+}
+
+/* ══════════ LIVE: a faithful copy of index.html's behaviour ══════════ */
+class LivePhone {
+  constructor(root) { this.root = root; this.sel = 0; }
+  $(s) { return this.root.querySelector(s); }
+  build() {
+    this.root.innerHTML = `${SKELETON}<header class="top"></header><div class="art"></div>
+      <section class="card"><div class="fade card-text"></div><div class="strip"></div><div class="early-row"></div><button class="cta" onclick="this.closest('.phone')._ph.openReport()">Full surf report</button></section>
+      <div class="scrim" onclick="this.closest('.phone').classList.remove('open')"></div><div class="sheet"></div>`;
+    this.root._ph = this;
+  }
+  async load() {
+    this.build(); this.sel = 0;
+    // The live page waits for the forecast AND all eight illustrations before showing anything.
+    await wait(LOAD_ALL_ART_MS);
+    this.paintArt(); this.paintText(); this.paintStrip();
+    this.$('.skeleton').classList.add('hide');
+  }
+  paintArt() {
+    setSky(this.root, this.sel);
+    const box = this.$('.art'), src = `../assets/conditions/${ART[DAYS[this.sel].call]}.webp`;
+    const cur = box.querySelector('img.on');
+    if (cur && cur.getAttribute('src') === src) return;
+    const img = document.createElement('img'); img.src = src; img.alt = '';
+    box.appendChild(img); img.getBoundingClientRect(); img.classList.add('on');
+    if (cur) { cur.classList.remove('on'); setTimeout(() => cur.remove(), 700 * K()); }
+  }
+  paintText() {
+    const d = DAYS[this.sel];
+    this.$('.top').innerHTML = `<div class="fade"><div class="spot">Takwa Bay</div><div class="when">${whenLabel(this.sel)}</div>
+      <h1 class="verdict">${VERDICT[d.call]}</h1><div class="rating ${tone(d.call)}"><b>${d.avg}</b><small>/100</small></div></div>`;
+    this.$('.card-text').innerHTML = `<div class="facts">${factsHTML(d)}</div><div class="hint-slot">${hintHTML(this.sel)}</div>`;
+    this.$('.sheet').innerHTML = reportHTML(this.sel);
+  }
+  paintStrip() {
+    const cols = `repeat(${DAYS.length}, 1fr)`;
+    this.$('.strip').style.gridTemplateColumns = cols;
+    this.$('.strip').innerHTML = DAYS.map((d, i) => `<button class="d${isEarly(i) ? ' early' : ''}${i === this.sel ? ' sel' : ''}" onclick="selectAll(${i})">
+      <span class="bar-wrap"><span class="bar ${tone(d.call)}" style="height:${barHeight(d.avg)}px"></span></span><span class="n">${d.avg}</span><span class="l">${i === 0 ? 'Today' : d.day}</span></button>`).join('');
+    const er = this.$('.early-row'); er.style.gridTemplateColumns = cols;
+    er.innerHTML = DAYS.length > EARLY_LOOK_FROM ? `<span style="grid-column:${EARLY_LOOK_FROM + 1} / ${DAYS.length + 1}">Early look</span>` : '';
+  }
+  select(i) {
+    if (i === this.sel) return;
+    this.sel = i;
+    this.paintArt(); this.paintStrip();
+    this.root.querySelectorAll('.fade').forEach((el) => el.classList.add('out'));
+    setTimeout(() => { this.paintText(); this.root.querySelectorAll('.fade').forEach((el) => el.classList.remove('out')); }, 160 * K());
+  }
+  openReport() { this.root.classList.add('open'); }
+}
+
+/* ══════════ PROPOSED ══════════ */
+// Rules: every element is built once and updated in place, so nothing is
+// destroyed mid-animation. Old words leave quickly (140ms), new words arrive
+// slower (320ms), staggered top to bottom. Card text drifts in the direction
+// you moved along the strip. The new illustration fades in over the old one
+// (the old stays solid underneath, so the sky never shows through), with a
+// slight settle in scale. One easing everywhere except the day highlight,
+// which has a small overshoot so it feels physical.
+const OUT = { duration: 140, easing: 'cubic-bezier(0.4, 0, 1, 1)' };
+const IN = { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+class ProposedPhone {
+  constructor(root) { this.root = root; this.sel = 0; this.token = 0; }
+  $(s) { return this.root.querySelector(s); }
+  build() {
+    this.root.innerHTML = `${SKELETON}
+      <header class="top"><div class="spot">Takwa Bay</div><div class="when"></div><h1 class="verdict"></h1>
+        <div class="rating"><b></b><small>/100</small></div></header>
+      <div class="art"></div>
+      <section class="card"><div class="facts"></div><div class="hint-slot"></div>
+        <div class="strip"><div class="pill"></div></div><div class="early-row"></div>
+        <button class="cta" onclick="this.closest('.phone')._ph.openReport()">Full surf report</button></section>
+      <div class="scrim" onclick="this.closest('.phone').classList.remove('open')"></div><div class="sheet"></div>`;
+    this.root._ph = this;
+    // The strip is built once; selecting a day only moves the pill.
+    const cols = `repeat(${DAYS.length}, 1fr)`;
+    const strip = this.$('.strip');
+    strip.style.gridTemplateColumns = cols;
+    strip.insertAdjacentHTML('beforeend', DAYS.map((d, i) => `<button class="d${isEarly(i) ? ' early' : ''}" onclick="selectAll(${i})">
+      <span class="bar-wrap"><span class="bar ${tone(d.call)}" style="height:${barHeight(d.avg)}px"></span></span><span class="n">${d.avg}</span><span class="l">${i === 0 ? 'Today' : d.day}</span></button>`).join(''));
+    this.$('.pill').style.width = `${100 / DAYS.length}%`;
+    const er = this.$('.early-row'); er.style.gridTemplateColumns = cols;
+    er.innerHTML = DAYS.length > EARLY_LOOK_FROM ? `<span style="grid-column:${EARLY_LOOK_FROM + 1} / ${DAYS.length + 1}">Early look</span>` : '';
+  }
+  async load() {
+    this.build(); this.sel = 0;
+    // Wait only for the forecast and today's illustration; the rest load in the background.
+    await wait(LOAD_ONE_ART_MS);
+    this.fillAll(0);
+    this.addArt(0, false);
+    this.$('.skeleton').classList.add('hide');
+    if (reduced()) return;
+    // Entrance: art settles, title rises line by line, card lifts in.
+    const k = K();
+    this.$('.art img').animate([{ opacity: 0, transform: 'scale(1.06)' }, { opacity: 1, transform: 'none' }], { duration: 900 * k, easing: IN.easing, fill: 'backwards' });
+    [...this.$('.top').children].forEach((el, n) => el.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 520 * k, delay: (120 + n * 70) * k, easing: IN.easing, fill: 'backwards' }));
+    this.$('.card').animate([{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], { duration: 620 * k, delay: 200 * k, easing: IN.easing, fill: 'backwards' });
+  }
+  fillAll(i) {
+    const d = DAYS[i];
+    setSky(this.root, i);
+    this.$('.when').textContent = whenLabel(i);
+    this.$('.verdict').textContent = VERDICT[d.call];
+    this.$('.rating').className = `rating ${tone(d.call)}`;
+    this.$('.rating b').textContent = d.avg;
+    this.$('.facts').innerHTML = factsHTML(d);
+    this.$('.hint-slot').innerHTML = hintHTML(i);
+    this.$('.pill').style.transform = `translateX(${i * 100}%)`;
+    this.$('.sheet').innerHTML = reportHTML(i);
+  }
+  addArt(i, animate) {
+    const box = this.$('.art'), src = `../assets/conditions/${ART[DAYS[i].call]}.webp`;
+    const layers = [...box.querySelectorAll('img')];
+    if (layers.length && layers[layers.length - 1].getAttribute('src') === src) return;
+    const img = document.createElement('img'); img.src = src; img.alt = '';
+    box.appendChild(img);
+    if (!animate || reduced()) { layers.forEach((l) => l.remove()); return; }
+    // New layer fades in on top; old layers stay solid beneath and are removed after.
+    img.animate([{ opacity: 0, transform: 'scale(1.04)' }, { opacity: 1, transform: 'none' }], { duration: 700 * K(), easing: IN.easing })
+      .finished.then(() => layers.forEach((l) => l.remove())).catch(() => {});
+  }
+  // Swap one element's content: old leaves fast, new arrives slower.
+  swap(el, apply, { dx = 0, dy = 0, delay = 0 }, token) {
+    const k = K();
+    el.getAnimations().forEach((a) => a.cancel());
+    if (reduced()) { apply(); return; }
+    el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate(${-dx}px, ${-dy}px)` }], { ...OUT, duration: OUT.duration * k, delay: delay * k, fill: 'forwards' })
+      .finished.then(() => {
+        if (token !== this.token) return; // a newer tap took over
+        apply();
+        el.animate([{ opacity: 0, transform: `translate(${dx}px, ${dy}px)` }, { opacity: 1, transform: 'none' }], { ...IN, duration: IN.duration * k, fill: 'forwards' });
+      }).catch(() => {});
+  }
+  countTo(el, from, to) {
+    const dur = 480 * K(), t0 = performance.now(), token = this.token;
+    const step = (t) => {
+      if (token !== this.token && el._counting !== token) return;
+      const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(from + (to - from) * e);
+      if (p < 1) requestAnimationFrame(step);
+    };
+    el._counting = token;
+    if (reduced()) { el.textContent = to; return; }
+    requestAnimationFrame(step);
+  }
+  select(i) {
+    if (i === this.sel) return;
+    const from = this.sel, d = DAYS[i], token = ++this.token;
+    const dir = Math.sign(i - from) || 1;
+    this.sel = i;
+    setSky(this.root, i);
+    this.addArt(i, true);
+    this.$('.pill').style.transform = `translateX(${i * 100}%)`;
+    // Title block rises, staggered; the score counts instead of popping.
+    this.swap(this.$('.when'), () => { this.$('.when').textContent = whenLabel(i); }, { dy: 6, delay: 0 }, token);
+    this.swap(this.$('.verdict'), () => { this.$('.verdict').textContent = VERDICT[d.call]; }, { dy: 10, delay: 30 }, token);
+    this.$('.rating').className = `rating ${tone(d.call)}`;
+    this.countTo(this.$('.rating b'), DAYS[from].avg, d.avg);
+    // Card text drifts the way you moved along the strip.
+    this.swap(this.$('.facts'), () => { this.$('.facts').innerHTML = factsHTML(d); }, { dx: 14 * dir, delay: 20 }, token);
+    this.swap(this.$('.hint-slot'), () => { this.$('.hint-slot').innerHTML = hintHTML(i); }, { dx: 14 * dir, delay: 50 }, token);
+    this.$('.sheet').innerHTML = reportHTML(i);
+  }
+  openReport() { this.root.classList.add('open'); }
+}
+
+/* ══════════ Board ══════════ */
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const phones = [new LivePhone(document.getElementById('live')), new ProposedPhone(document.getElementById('proposed'))];
+function selectAll(i) { phones.forEach((p) => p.select(i)); }
+async function replayLoad() {
+  stopPlay();
+  const timers = [['live-timer', LOAD_ALL_ART_MS], ['proposed-timer', LOAD_ONE_ART_MS]];
+  timers.forEach(([id]) => { document.getElementById(id).textContent = 'Loading…'; });
+  const t0 = performance.now();
+  await Promise.all(phones.map((p, n) => p.load().then(() => {
+    document.getElementById(timers[n][0]).textContent = `Content showed after ${((performance.now() - t0) / 1000).toFixed(1)}s`;
+  })));
+}
+let playTimer = null;
+function togglePlay() { playTimer ? stopPlay() : startPlay(); }
+function startPlay() {
+  document.getElementById('play').classList.add('on');
+  const step = () => { selectAll((phones[0].sel + 1) % DAYS.length); playTimer = setTimeout(step, 1600 * K()); };
+  step();
+}
+function stopPlay() { clearTimeout(playTimer); playTimer = null; document.getElementById('play').classList.remove('on'); }
+function toggleSlow() { document.getElementById('slow').classList.toggle('on', document.body.classList.toggle('slow')); }
+// Turns today into a storm day so the darkest sky and illustration can be seen.
+function fakeStorm() {
+  if (DAYS[0].call !== 'SKIP: STORMY') Object.assign(DAYS[0], { call: 'SKIP: STORMY', avg: 18, _real: { call: DAYS[0].call, avg: DAYS[0].avg } });
+  phones.forEach((p) => { p.sel = -1; });
+  replayLoad().then(() => selectAll(1)).then(() => setTimeout(() => selectAll(0), 900));
+}
+Object.values(ART).forEach((f) => { new Image().src = `../assets/conditions/${f}.webp`; });
+replayLoad();
+</script>
+</body>
+</html>

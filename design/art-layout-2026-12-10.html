@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paddle Out — full-height art and floating card (2026-12-10)</title>
+<link href="https://fonts.googleapis.com/css2?family=Titan+One&family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --ink: #13202a; --muted: #8a9298; --tint: #f6f3ec;
+  --go: #1688a8; --go-ink: #0f6684; --go-soft: #eef6f8;
+  --maybe: #e6a43a; --maybe-ink: #a86d10; --skip: #c9cdd1; --skip-ink: #8a9298;
+  --smooth: cubic-bezier(0.32, 0.72, 0, 1);
+  --k: 1;
+}
+body.slow { --k: 4; }
+body { font-family: 'Hanken Grotesk', sans-serif; color: var(--ink); background: #1b1d20; min-height: 100vh; padding: 36px 24px 60px; }
+button { font: inherit; color: inherit; }
+.intro { max-width: 900px; margin: 0 auto 20px; color: #e8e8e8; }
+.intro h1 { font-family: 'Titan One'; font-size: 28px; font-weight: 400; margin-bottom: 8px; }
+.intro p { color: #9aa0a6; font-size: 15px; line-height: 1.55; }
+.intro p + p { margin-top: 8px; }
+.intro b { color: #d8dcdf; }
+.controls { max-width: 900px; margin: 0 auto 26px; display: flex; gap: 8px; flex-wrap: wrap; }
+.controls button { border: 1px solid #3a3e43; background: none; color: #dfe3e6; border-radius: 999px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+.controls button:hover { background: #2a2d31; }
+.controls button.on { background: #e8e8e8; color: #13202a; border-color: #e8e8e8; }
+.controls .sep { width: 1px; background: #3a3e43; margin: 4px; }
+.board { display: flex; gap: 48px; justify-content: center; flex-wrap: wrap; align-items: flex-start; }
+.col { display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.col-label { color: #e8e8e8; text-align: center; max-width: 360px; }
+.col-label b { font-family: 'Titan One'; font-weight: 400; font-size: 18px; display: block; }
+.col-label span { color: #8a9096; font-size: 13px; line-height: 1.45; }
+
+.phone {
+  --bg: #fbe4bd; --fg: var(--ink);
+  width: 375px; height: 812px; border-radius: 44px; overflow: hidden; position: relative;
+  display: flex; flex-direction: column;
+  background: var(--bg); color: var(--fg);
+  box-shadow: 0 0 0 10px #050505, 0 30px 80px rgba(0,0,0,0.5);
+  transition: background calc(0.9s * var(--k)) var(--smooth), color calc(0.9s * var(--k)) var(--smooth);
+}
+body.small .phone { height: 667px; border-radius: 36px; }
+
+/* Art fills the whole screen. The screen fades it into the sky behind the
+   title and below the card; JS sets where those fades sit. */
+.art {
+  position: absolute; inset: 0; z-index: 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent var(--fa, 90px), #000 var(--fb, 260px), #000 var(--fc, 560px), transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent var(--fa, 90px), #000 var(--fb, 260px), #000 var(--fc, 560px), transparent 100%);
+}
+.pan { position: absolute; inset: 0; transition: transform calc(0.9s * var(--k)) var(--smooth); }
+.layer { position: absolute; }
+.layer img { display: block; width: 100%; height: 100%; }
+.layer.tide {
+  -webkit-mask-image: linear-gradient(to top, #000 40%, transparent 60%); mask-image: linear-gradient(to top, #000 40%, transparent 60%);
+  -webkit-mask-size: 100% 250%; mask-size: 100% 250%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 3px solid #ff2d6f; box-shadow: 0 0 0 3px #fff; display: none; }
+body.dots .dot { display: block; }
+.target { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed #ff2d6f; z-index: 5; display: none; }
+body.dots .target { display: block; }
+
+.top { flex-shrink: 0; position: relative; z-index: 2; padding: 56px 20px 0; text-align: center; }
+body.small .top { padding-top: 40px; }
+.spot { font-family: 'Titan One'; font-size: 15px; }
+.sw { display: grid; }
+.sw > .ly { grid-area: 1 / 1; }
+.when { font-size: 13px; font-weight: 600; opacity: 0.6; margin-top: 2px; }
+.verdict { font-family: 'Titan One'; font-size: 52px; line-height: 1.05; margin-top: 12px; white-space: nowrap; font-weight: 400; }
+body.small .verdict { font-size: 44px; margin-top: 8px; }
+.rating { display: inline-flex; align-items: baseline; gap: 2px; margin-top: 10px; background: #fff; color: var(--ink); border-radius: 20px; padding: 8px 16px 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.10); }
+.rating b { font-family: 'Titan One'; font-weight: 400; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; min-width: 2ch; text-align: center; transition: color calc(0.5s * var(--k)); }
+body.small .rating b { font-size: 32px; }
+.rating small { font-size: 14px; font-weight: 700; color: var(--muted); }
+.rating.go b { color: var(--go-ink); } .rating.maybe b { color: var(--maybe-ink); } .rating.skip b { color: var(--skip-ink); }
+
+/* Floating card: inset on every side, with a deep soft shadow so the art reads as continuing under it. */
+.card {
+  margin: auto 16px 16px; flex-shrink: 0; position: relative; z-index: 3; height: 300px;
+  background: #fff; color: var(--ink); border-radius: 30px; padding: 18px 18px 14px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06), 0 24px 60px rgba(10,20,30,0.28);
+  display: flex; flex-direction: column;
+}
+.facts { display: grid; grid-template-columns: 1.35fr 1fr 0.8fr; gap: 8px; height: 40px; }
+.fact { overflow: hidden; }
+.fact .k { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.fact .v { font-size: 15px; font-weight: 700; margin-top: 3px; white-space: nowrap; }
+.fact .v.none { color: var(--muted); font-weight: 500; }
+.hint-slot { margin-top: 12px; height: 42px; flex-shrink: 0; overflow: hidden; border-radius: 14px; }
+.hint { height: 42px; width: 100%; display: flex; justify-content: space-between; align-items: center; border: 0; text-align: left; border-radius: 14px; padding: 0 14px; font-size: 14px; font-weight: 700; white-space: nowrap; background: var(--go-soft); color: var(--go-ink); cursor: pointer; }
+.hint span { font-weight: 500; color: #4d8597; }
+.hint.flat { background: var(--tint); color: var(--muted); cursor: default; font-weight: 600; }
+.hint.best { cursor: default; }
+.strip { position: relative; display: grid; margin: 8px -6px 0; }
+.d { position: relative; z-index: 1; border: 0; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 5px; border-radius: 14px; }
+.d .bar-wrap { height: 32px; display: flex; align-items: flex-end; }
+.d .bar { width: 10px; border-radius: 5px; transition: transform calc(0.4s * var(--k)) var(--smooth); transform-origin: bottom; }
+.d.sel .bar { transform: scaleX(1.2); }
+.bar.go { background: var(--go); } .bar.maybe { background: var(--maybe); } .bar.skip { background: var(--skip); }
+.d .n { font-size: 13px; font-weight: 800; }
+.d .l { font-size: 10px; font-weight: 600; color: var(--muted); }
+.d.early .bar { opacity: 0.4; } .d.early .n, .d.early .l { color: #b8bcc0; }
+.pill { position: absolute; top: 0; bottom: 0; left: 0; z-index: 0; border-radius: 14px; background: var(--tint); transition: transform calc(0.6s * var(--k)) var(--smooth); }
+.early-row { display: grid; margin: 2px -6px 0; height: 16px; }
+.early-row span { text-align: center; border-top: 1.5px dashed #e1ded6; padding-top: 3px; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #b0b4b8; }
+.cta { margin-top: auto; width: 100%; border: 0; border-radius: 999px; background: var(--ink); color: #fff; padding: 16px; font-weight: 700; font-size: 15px; }
+
+.skeleton { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; padding-top: 56px; background: #fbe4bd; transition: opacity calc(0.4s * var(--k)) ease; }
+.skeleton.hide { opacity: 0; pointer-events: none; }
+.skel { border-radius: 8px; background: linear-gradient(100deg, #f1d6a8 30%, #f7e2bd 50%, #f1d6a8 70%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+@keyframes shimmer { 0% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
+.skel-card { margin: auto 16px 16px; align-self: stretch; height: 300px; border-radius: 30px; background: #fff; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.skel-card .skel { background: linear-gradient(100deg, #eee 30%, #f6f6f6 50%, #eee 70%); background-size: 200% 100%; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Full-height art, floating card</h1>
+  <p><b>The illustration now fills the whole screen</b> and fades into the sky behind the title and below the card. <b>Each illustration has a focal point</b> (the surfer, the sun, the board), and the page positions the image so that point lands in the open space between the score and the card. <b>The card floats</b> 16px in from every edge, with a deeper shadow, so the art carries on around it.</p>
+  <p>Left is <b>Dissolve</b>, right is <b>Rising tide</b>, both with art drift. The <b>mixed week</b> uses all eight illustrations (12–18 Sep, with a few days changed to show the rest). <b>Show focal points</b> marks each image's point in pink and the target line it's aimed at. <b>Small phone</b> switches to an iPhone SE-sized screen, the hardest case.</p>
+</div>
+<div class="controls">
+  <button id="play" onclick="togglePlay()">Play through the days</button>
+  <button id="slow" onclick="toggleSlow()">Slow motion</button>
+  <button id="pan" class="on" onclick="togglePan()">Art drift</button>
+  <button id="dots" onclick="toggleDots()">Show focal points</button>
+  <button id="small" onclick="toggleSmall()">Small phone</button>
+  <span class="sep"></span>
+  <button id="wk-mixed" class="on" onclick="setWeek('mixed')">Mixed week</button>
+  <button id="wk-live" onclick="setWeek('live')">This week</button>
+  <span class="sep"></span>
+  <button onclick="loadAll()">Replay first load</button>
+</div>
+
+<div class="board">
+  <div class="col"><div class="phone" id="p-dissolve"></div>
+    <div class="col-label"><b>Dissolve</b><span>New art fades in over the old, settling from a slight zoom.</span></div></div>
+  <div class="col"><div class="phone" id="p-tide"></div>
+    <div class="col-label"><b>Rising tide</b><span>New art washes up from the bottom behind a soft edge.</span></div></div>
+</div>
+
+<script>
+const WEEKS = { live: [{"date":"Wed Dec 9","label":"Today","day":"Wed","call":"GO NOW","avg":57,"swell":{"type":"Groundswell","period":10.9,"height":0.8,"wind":10,"condition":"Clean"},"tide":{"ht":"6:03pm","window":"4:33pm \u2013 6:33pm","start":16.55,"end":18.55},"wave":{"near":{"label":"Ankle","m":"0.32m","h":22},"mid":{"label":"Waist","m":"0.56m","h":38},"outer":{"label":"Waist","m":"0.8m","h":54}},"scores":{"7":57,"8":55,"9":55,"10":56,"11":54,"12":55,"13":58,"14":61,"15":61,"16":57,"17":56,"18":58},"detail":{"dir":"S","score":"57/100","temp":"32\u00b0C","crowd":"Low"},"rain":{"beach":"Dry","home":"Dry"}},{"date":"Thu Dec 10","label":"Tomorrow","day":"Thu","call":"GO NOW","avg":67,"swell":{"type":"Groundswell","period":12.8,"height":1.1,"wind":14,"condition":"Clean"},"tide":{"ht":"6:40pm","window":"5:10pm \u2013 7:10pm","start":17.17,"end":19.17},"wave":{"near":{"label":"Knee","m":"0.44m","h":30},"mid":{"label":"Waist","m":"0.77m","h":52},"outer":{"label":"Chest","m":"1.1m","h":75}},"scores":{"7":75,"8":74,"9":75,"10":76,"11":80,"12":79,"13":74,"14":69,"15":67,"16":66,"17":66,"18":67},"detail":{"dir":"SSW","score":"67/100","temp":"32\u00b0C","crowd":"Low"},"rain":{"beach":"Dry","home":"Dry"}},{"date":"Fri Dec 11","label":"Friday","day":"Fri","call":"GO NOW","avg":62,"swell":{"type":"Groundswell","period":12,"height":1.2,"wind":14,"condition":"Clean"},"tide":{"ht":"7:16pm","window":"5:46pm \u2013 7:46pm","start":17.77,"end":19.77},"wave":{"near":{"label":"Knee","m":"0.48m","h":33},"mid":{"label":"Waist","m":"0.84m","h":57},"outer":{"label":"Head","m":"1.2m","h":82}},"scores":{"7":75,"8":75,"9":75,"10":74,"11":73,"12":70,"13":67,"14":63,"15":62,"16":61,"17":61,"18":62},"detail":{"dir":"SSW","score":"62/100","temp":"31\u00b0C","crowd":"Medium"},"rain":{"beach":"Dry","home":"Dry"}},{"date":"Sat Dec 12","label":"Saturday","day":"Sat","call":"GO NOW","avg":59,"swell":{"type":"Groundswell","period":10.7,"height":1,"wind":11,"condition":"Clean"},"tide":{"ht":"7:52pm","window":"6:22pm \u2013 8:22pm","start":18.37,"end":20.37},"wave":{"near":{"label":"Knee","m":"0.4m","h":27},"mid":{"label":"Waist","m":"0.7m","h":48},"outer":{"label":"Chest","m":"1.0m","h":68}},"scores":{"7":71,"8":71,"9":69,"10":70,"11":71,"12":69,"13":65,"14":63,"15":59,"16":58,"17":58,"18":59},"detail":{"dir":"SSW","score":"59/100","temp":"31\u00b0C","crowd":"High"},"rain":{"beach":"Light","home":"Light"}},{"date":"Sun Dec 13","label":"Sunday","day":"Sun","call":"GO NOW","avg":61,"swell":{"type":"Groundswell","period":9.7,"height":1,"wind":7,"condition":"Clean"},"tide":{"ht":"7:11am","window":"5:41am \u2013 7:41am","start":5.68,"end":7.68},"wave":{"near":{"label":"Knee","m":"0.4m","h":27},"mid":{"label":"Waist","m":"0.7m","h":48},"outer":{"label":"Chest","m":"1.0m","h":68}},"scores":{"7":61,"8":61,"9":60,"10":59,"11":59,"12":59,"13":58,"14":55,"15":52,"16":50,"17":50,"18":51},"detail":{"dir":"SSW","score":"61/100","temp":"32\u00b0C","crowd":"High"},"rain":{"beach":"Light","home":"Light"}},{"date":"Mon Dec 14","label":"Monday","day":"Mon","call":"GO NOW","avg":55,"swell":{"type":"Groundswell","period":9,"height":0.9,"wind":8,"condition":"Clean"},"tide":{"ht":"7:47am","window":"6:17am \u2013 8:17am","start":6.28,"end":8.28},"wave":{"near":{"label":"Knee","m":"0.36m","h":24},"mid":{"label":"Waist","m":"0.63m","h":43},"outer":{"label":"Chest","m":"0.9m","h":61}},"scores":{"7":55,"8":54,"9":54,"10":55,"11":56,"12":54,"13":54,"14":53,"15":52,"16":51,"17":50,"18":49},"detail":{"dir":"SSW","score":"55/100","temp":"31\u00b0C","crowd":"Low"},"rain":{"beach":"Dry","home":"Dry"}},{"date":"Tue Dec 15","label":"Tuesday","day":"Tue","call":"GO NOW","avg":55,"swell":{"type":"Groundswell","period":9.1,"height":0.8,"wind":5,"condition":"Clean"},"tide":{"ht":"8:28am","window":"6:58am \u2013 8:58am","start":6.97,"end":8.97},"wave":{"near":{"label":"Ankle","m":"0.32m","h":22},"mid":{"label":"Waist","m":"0.56m","h":38},"outer":{"label":"Waist","m":"0.8m","h":54}},"scores":{"7":54,"8":55,"9":56,"10":55,"11":53,"12":51,"13":49,"14":49,"15":49,"16":49,"17":48,"18":47},"detail":{"dir":"SSW","score":"55/100","temp":"31\u00b0C","crowd":"Low"},"rain":{"beach":"Light","home":"Light"}},{"date":"Wed Dec 16","label":"Wednesday","day":"Wed","call":"WORTH PLANNING","avg":54,"swell":{"type":"Groundswell","period":9.4,"height":0.7,"wind":5,"condition":"Clean"},"tide":{"ht":"9:17am","window":"7:47am \u2013 9:47am","start":7.78,"end":9.78},"wave":{"near":{"label":"Ankle","m":"0.28m","h":19},"mid":{"label":"Knee","m":"0.49m","h":33},"outer":{"label":"Waist","m":"0.7m","h":48}},"scores":{"7":53,"8":54,"9":55,"10":54,"11":52,"12":50,"13":49,"14":48,"15":48,"16":48,"17":49,"18":49},"detail":{"dir":"SSW","score":"54/100","temp":"30\u00b0C","crowd":"Low"},"rain":{"beach":"Light","home":"Light"}},{"date":"Thu Dec 17","label":"Thursday","day":"Thu","call":"GO NOW","avg":56,"swell":{"type":"Groundswell","period":9.9,"height":0.6,"wind":3,"condition":"Clean"},"tide":{"ht":"10:19am","window":"8:49am \u2013 10:49am","start":8.82,"end":10.82},"wave":{"near":{"label":"Ankle","m":"0.24m","h":16},"mid":{"label":"Knee","m":"0.42m","h":29},"outer":{"label":"Waist","m":"0.6m","h":41}},"scores":{"7":53,"8":54,"9":56,"10":57,"11":55,"12":52,"13":50,"14":49,"15":49,"16":49,"17":49,"18":49},"detail":{"dir":"SSW","score":"56/100","temp":"30\u00b0C","crowd":"Low"},"rain":{"beach":"Light","home":"Light"}}], mixed: [{"date":"Sat Sep 12","label":"Today","day":"Sat","call":"MARGINAL","avg":44,"swell":{"type":"Wind chop","period":8,"height":0.9,"wind":13,"condition":"Clean"},"tide":{"ht":"6:11pm","window":"4:41pm \u2013 6:41pm","start":16.68,"end":18.68},"wave":{"near":{"label":"Knee","m":"0.36m","h":24},"mid":{"label":"Waist","m":"0.63m","h":43},"outer":{"label":"Chest","m":"0.9m","h":61}},"scores":{"7":53,"8":52,"9":55,"10":52,"11":52,"12":52,"13":51,"14":49,"15":48,"16":43,"17":44,"18":44},"detail":{"dir":"SSW","score":"44/100","temp":"26\u00b0C","crowd":"High"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Sun Sep 13","label":"Tomorrow","day":"Sun","call":"WORTH PLANNING","avg":53,"swell":{"type":"Groundswell","period":10.3,"height":1,"wind":12,"condition":"Clean"},"tide":{"ht":"6:47pm","window":"5:17pm \u2013 7:17pm","start":17.28,"end":19.28},"wave":{"near":{"label":"Knee","m":"0.4m","h":27},"mid":{"label":"Waist","m":"0.7m","h":48},"outer":{"label":"Chest","m":"1.0m","h":68}},"scores":{"7":59,"8":60,"9":62,"10":62,"11":59,"12":60,"13":58,"14":54,"15":52,"16":53,"17":53,"18":53},"detail":{"dir":"SSW","score":"53/100","temp":"27\u00b0C","crowd":"High"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Mon Sep 14","label":"Monday","day":"Mon","call":"WORTH PLANNING","avg":58,"swell":{"type":"Groundswell","period":11.1,"height":1.1,"wind":11,"condition":"Clean"},"tide":{"ht":"7:22pm","window":"5:52pm \u2013 7:52pm","start":17.87,"end":19.87},"wave":{"near":{"label":"Knee","m":"0.44m","h":30},"mid":{"label":"Waist","m":"0.77m","h":52},"outer":{"label":"Chest","m":"1.1m","h":75}},"scores":{"7":66,"8":68,"9":72,"10":73,"11":68,"12":64,"13":62,"14":60,"15":58,"16":56,"17":57,"18":59},"detail":{"dir":"SSW","score":"58/100","temp":"27\u00b0C","crowd":"Low"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Tue Sep 15","label":"Tuesday","day":"Tue","call":"GO NOW","avg":73,"swell":{"type":"Groundswell","period":11.7,"height":1.2,"wind":6,"condition":"Clean"},"tide":{"ht":"7:29am","window":"5:59am \u2013 7:59am","start":5.98,"end":7.98},"wave":{"near":{"label":"Knee","m":"0.48m","h":33},"mid":{"label":"Waist","m":"0.84m","h":57},"outer":{"label":"Head","m":"1.2m","h":82}},"scores":{"7":73,"8":72,"9":70,"10":68,"11":64,"12":61,"13":59,"14":57,"15":57,"16":57,"17":58,"18":59},"detail":{"dir":"SSW","score":"73/100","temp":"28\u00b0C","crowd":"Low"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Wed Sep 16","label":"Wednesday","day":"Wed","call":"GO NOW","avg":75,"swell":{"type":"Groundswell","period":10.8,"height":1.4,"wind":6,"condition":"Clean"},"tide":{"ht":"7:57am","window":"6:27am \u2013 8:27am","start":6.45,"end":8.45},"wave":{"near":{"label":"Waist","m":"0.56m","h":38},"mid":{"label":"Chest","m":"0.98m","h":67},"outer":{"label":"Head","m":"1.4m","h":95}},"scores":{"7":75,"8":74,"9":69,"10":64,"11":62,"12":61,"13":59,"14":58,"15":56,"16":56,"17":56,"18":58},"detail":{"dir":"SSW","score":"75/100","temp":"28\u00b0C","crowd":"Low"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Thu Sep 17","label":"Thursday","day":"Thu","call":"GO NOW","avg":60,"swell":{"type":"Groundswell","period":8.9,"height":1.3,"wind":11,"condition":"Clean"},"tide":{"ht":"8:28am","window":"6:58am \u2013 8:58am","start":6.97,"end":8.97},"wave":{"near":{"label":"Knee","m":"0.52m","h":35},"mid":{"label":"Chest","m":"0.91m","h":62},"outer":{"label":"Head","m":"1.3m","h":88}},"scores":{"7":59,"8":60,"9":60,"10":59,"11":55,"12":51,"13":47,"14":46,"15":45,"16":46,"17":46,"18":48},"detail":{"dir":"SSW","score":"60/100","temp":"28\u00b0C","crowd":"Low"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Fri Sep 18","label":"Friday","day":"Fri","call":"WORTH PLANNING","avg":54,"swell":{"type":"Wind chop","period":7.5,"height":1.2,"wind":10,"condition":"Clean"},"tide":{"ht":"9:05am","window":"7:35am \u2013 9:35am","start":7.58,"end":9.58},"wave":{"near":{"label":"Knee","m":"0.48m","h":33},"mid":{"label":"Waist","m":"0.84m","h":57},"outer":{"label":"Head","m":"1.2m","h":82}},"scores":{"7":54,"8":54,"9":53,"10":51,"11":47,"12":44,"13":41,"14":40,"15":40,"16":39,"17":40,"18":40},"detail":{"dir":"SSW","score":"54/100","temp":"27\u00b0C","crowd":"Medium"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Sat Sep 19","label":"Saturday","day":"Sat","call":"SKIP: STORMY","avg":18,"swell":{"type":"Wind chop","period":7,"height":0.9,"wind":28,"condition":"Clean"},"tide":{"ht":"9:05am","window":"7:35am \u2013 9:35am","start":7.58,"end":9.58},"wave":{"near":{"label":"Knee","m":"0.48m","h":33},"mid":{"label":"Waist","m":"0.84m","h":57},"outer":{"label":"Head","m":"1.2m","h":82}},"scores":{"7":18,"8":18,"9":18,"10":17,"11":16,"12":15,"13":14,"14":13,"15":13,"16":13,"17":13,"18":13},"detail":{"dir":"SSW","score":"54/100","temp":"27\u00b0C","crowd":"Medium"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Sun Sep 20","label":"Sunday","day":"Sun","call":"SKIP: FLAT","avg":24,"swell":{"type":"Wind chop","period":6,"height":0.3,"wind":6,"condition":"Clean"},"tide":{"ht":"9:05am","window":"7:35am \u2013 9:35am","start":7.58,"end":9.58},"wave":{"near":{"label":"Knee","m":"0.48m","h":33},"mid":{"label":"Waist","m":"0.84m","h":57},"outer":{"label":"Head","m":"1.2m","h":82}},"scores":{"7":24,"8":24,"9":24,"10":23,"11":21,"12":20,"13":18,"14":18,"15":18,"16":17,"17":18,"18":18},"detail":{"dir":"SSW","score":"54/100","temp":"27\u00b0C","crowd":"Medium"},"rain":{"beach":"Heavy","home":"Heavy"}},{"date":"Mon Sep 21","label":"Monday","day":"Mon","call":"TOO BIG","avg":40,"swell":{"type":"Wind chop","period":12,"height":1.9,"wind":10,"condition":"Clean"},"tide":{"ht":"9:05am","window":"7:35am \u2013 9:35am","start":7.58,"end":9.58},"wave":{"near":{"label":"Knee","m":"0.48m","h":33},"mid":{"label":"Waist","m":"0.84m","h":57},"outer":{"label":"Head","m":"1.2m","h":82}},"scores":{"7":40,"8":40,"9":39,"10":38,"11":35,"12":33,"13":30,"14":30,"15":30,"16":29,"17":30,"18":30},"detail":{"dir":"SSW","score":"54/100","temp":"27\u00b0C","crowd":"Medium"},"rain":{"beach":"Heavy","home":"Heavy"}}] };
+// Turn the sample week into one that uses all eight illustrations.
+(() => {
+  const m = WEEKS.mixed;
+  Object.assign(m[4], { call: 'DAWN PATROL' });
+  Object.assign(m[6], { call: 'TOO SMALL', avg: 31 });
+})();
+
+const ART = { 'GO NOW': 'go-now-big-swell', 'DAWN PATROL': 'go-now-dawn-patrol', 'WORTH PLANNING': 'worth-planning-small-rideable', 'MARGINAL': 'marginal-wind-chop', 'TOO BIG': 'too-big-oversized-swell', 'TOO SMALL': 'too-small', 'SKIP: FLAT': 'skip-flat', 'SKIP: STORMY': 'skip-stormy' };
+const SKY = { 'go-now-big-swell': '#fbe4bd', 'go-now-dawn-patrol': '#fbe4bd', 'worth-planning-small-rideable': '#fde7c0', 'marginal-wind-chop': '#61aeac', 'too-big-oversized-swell': '#fce4ba', 'too-small': '#fce5b9', 'skip-flat': '#7ca5a0', 'skip-stormy': '#15252f' };
+const DARK_SKY = new Set(['skip-stormy']);
+// Focal point of each illustration, as fractions of its width and height,
+// and its size relative to the screen's height (1 = as tall as the screen).
+const FOCUS = {
+  'go-now-big-swell':              { x: 0.52, y: 0.58, s: 0.76 }, // surfer in the curl
+  'go-now-dawn-patrol':            { x: 0.50, y: 0.47, s: 0.80 }, // the sun on the horizon
+  'worth-planning-small-rideable': { x: 0.45, y: 0.52, s: 0.70 }, // surfer and board
+  'marginal-wind-chop':            { x: 0.50, y: 0.45, s: 0.90 }, // all texture
+  'too-big-oversized-swell':       { x: 0.36, y: 0.80, s: 0.72 }, // the small surfer under the wave
+  'too-small':                     { x: 0.42, y: 0.58, s: 0.70 }, // surfer waiting
+  'skip-flat':                     { x: 0.47, y: 0.60, s: 0.70 }, // board on the sand
+  'skip-stormy':                   { x: 0.50, y: 0.48, s: 0.85 }, // horizon and breaking crest
+};
+const VERDICT = { 'GO NOW': 'Go surf.', 'DAWN PATROL': 'Go early.', 'WORTH PLANNING': 'Maybe.', 'MARGINAL': 'Iffy.', 'TOO BIG': 'Too big.', 'TOO SMALL': 'Too small.', 'SKIP: FLAT': 'Stay home.', 'SKIP: STORMY': 'Stay home.' };
+const EARLY_LOOK_FROM = 7;
+let DAYS = WEEKS.mixed;
+
+const K = () => (document.body.classList.contains('slow') ? 4 : 1);
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SMOOTH = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const EASE_IN_OUT = 'cubic-bezier(0.65, 0, 0.35, 1)';
+const tone = (c) => (c === 'GO NOW' || c === 'DAWN PATROL' ? 'go' : c === 'WORTH PLANNING' ? 'maybe' : 'skip');
+const windWord = (k) => (k <= 8 ? 'Light' : k <= 15 ? 'Moderate' : 'Strong');
+const isEarly = (i) => i >= EARLY_LOOK_FROM;
+const fmtHour = (h) => `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? 'am' : 'pm'}`;
+const dayName = (i) => (i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : DAYS[i].label || DAYS[i].day);
+const whenLabel = (i) => { const [, m, n] = DAYS[i].date.split(' '); return `${dayName(i)} · ${n} ${m}${isEarly(i) ? ' · early look' : ''}`; };
+const artOf = (i) => ART[DAYS[i].call] || 'skip-flat';
+function bestTime(d) {
+  if (tone(d.call) === 'skip') return null;
+  if (d.tide?.window?.includes('–')) return d.tide.window.replace(' – ', '–');
+  const hrs = Object.entries(d.scores || {}).map(([h, s]) => [Number(h), s]);
+  return hrs.length ? `Around ${fmtHour(hrs.reduce((a, b) => (b[1] > a[1] ? b : a))[0])}` : null;
+}
+function hintHTML(i) {
+  const d = DAYS[i];
+  const later = DAYS.map((x, k) => ({ x, k })).filter(({ x, k }) => k > i && tone(x.call) === 'go');
+  if (tone(d.call) !== 'go') {
+    if (!later.length) return `<div class="hint flat">No good days in the next ${DAYS.length}</div>`;
+    const j = later[0].k;
+    return `<button class="hint" onclick="selectAll(${j})">Next good day: ${dayName(j)} <span>${DAYS[j].avg}/100 →</span></button>`;
+  }
+  const better = later.filter(({ x }) => x.avg > d.avg).sort((a, b) => b.x.avg - a.x.avg)[0];
+  if (better) return `<button class="hint" onclick="selectAll(${better.k})">Even better: ${dayName(better.k)} <span>${better.x.avg}/100 →</span></button>`;
+  return `<div class="hint best">★ Best day of the next ${DAYS.length}</div>`;
+}
+const factValues = (d) => {
+  const b = bestTime(d), s = d.swell;
+  return [b ? `<div class="v">${b}</div>` : '<div class="v none">No good window</div>', `<div class="v">${s.height}m · ${Math.round(s.period)}s</div>`, `<div class="v">${windWord(s.wind)}</div>`];
+};
+const barHeight = (avg) => Math.max(4, Math.round((Math.min(90, Math.max(20, avg)) - 20) / 70 * 32));
+const SKELETON = `<div class="skeleton">
+  <div class="skel" style="width:90px;height:16px;"></div><div class="skel" style="width:130px;height:12px;margin-top:6px;"></div>
+  <div class="skel" style="width:220px;height:50px;margin-top:16px;border-radius:12px;"></div><div class="skel" style="width:96px;height:52px;margin-top:14px;border-radius:20px;"></div>
+  <div class="skel-card"><div class="skel" style="height:40px;"></div><div class="skel" style="height:42px;border-radius:14px;"></div><div class="skel" style="height:70px;"></div><div class="skel" style="height:52px;border-radius:999px;margin-top:auto;"></div></div>
+</div>`;
+
+class Phone {
+  constructor(root, variant) { this.root = root; this.variant = variant; this.sel = 0; this.token = 0; }
+  $(s) { return this.root.querySelector(s); }
+
+  build() {
+    this.root.innerHTML = `${SKELETON}
+      <div class="art"><div class="pan"></div></div><div class="target"></div>
+      <header class="top"><div class="spot">Takwa Bay</div>
+        <div class="sw when-sw"></div><div class="sw verdict-sw"></div>
+        <div class="rating"><b></b><small>/100</small></div></header>
+      <section class="card">
+        <div class="facts">
+          <div class="fact"><div class="k">Best time</div><div class="sw f0"></div></div>
+          <div class="fact"><div class="k">Swell</div><div class="sw f1"></div></div>
+          <div class="fact"><div class="k">Wind</div><div class="sw f2"></div></div>
+        </div>
+        <div class="hint-slot sw"></div>
+        <div class="strip"><div class="pill"></div></div><div class="early-row"></div>
+        <button class="cta">Full surf report</button></section>`;
+    const cols = `repeat(${DAYS.length}, 1fr)`;
+    const strip = this.$('.strip');
+    strip.style.gridTemplateColumns = cols;
+    strip.insertAdjacentHTML('beforeend', DAYS.map((d, i) => `<button class="d${isEarly(i) ? ' early' : ''}" onclick="selectAll(${i})">
+      <span class="bar-wrap"><span class="bar ${tone(d.call)}" style="height:${barHeight(d.avg)}px"></span></span><span class="n">${d.avg}</span><span class="l">${i === 0 ? 'Today' : d.day}</span></button>`).join(''));
+    this.$('.pill').style.width = `${100 / DAYS.length}%`;
+    const er = this.$('.early-row'); er.style.gridTemplateColumns = cols;
+    er.innerHTML = DAYS.length > EARLY_LOOK_FROM ? `<span style="grid-column:${EARLY_LOOK_FROM + 1} / ${DAYS.length + 1}">Early look</span>` : '';
+  }
+
+  async load() {
+    this.build(); this.sel = 0;
+    await wait(1200);
+    const d = DAYS[0];
+    this.setSky(0);
+    this.put(this.$('.when-sw'), whenLabel(0), 'when');
+    this.put(this.$('.verdict-sw'), VERDICT[d.call], 'verdict');
+    const [a, b, c] = factValues(d);
+    this.put(this.$('.f0'), a); this.put(this.$('.f1'), b); this.put(this.$('.f2'), c);
+    this.put(this.$('.hint-slot'), hintHTML(0));
+    this.$('.rating').className = `rating ${tone(d.call)}`;
+    this.$('.rating b').textContent = d.avg;
+    this.markDay(0);
+    const layer = this.addLayer(0);
+    this.$('.skeleton').classList.add('hide');
+    if (reduced()) return;
+    const k = K();
+    layer.animate([{ opacity: 0, transform: 'scale(1.06)' }, { opacity: 1, transform: 'none' }], { duration: 1000 * k, easing: SMOOTH, fill: 'backwards' });
+    [...this.$('.top').children].forEach((el, n) => el.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 600 * k, delay: (120 + n * 70) * k, easing: SMOOTH, fill: 'backwards' }));
+    this.$('.card').animate([{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }], { duration: 700 * k, delay: 200 * k, easing: SMOOTH, fill: 'backwards' });
+  }
+
+  // Where the open space is: between the bottom of the score and the top of the card.
+  frame() {
+    const p = this.root.getBoundingClientRect();
+    const when = this.$('.when-sw').getBoundingClientRect().bottom - p.top;
+    const rating = this.$('.rating').getBoundingClientRect().bottom - p.top;
+    const card = this.$('.card').getBoundingClientRect().top - p.top;
+    return { W: this.root.clientWidth, H: this.root.clientHeight, when, rating, card, targetY: rating + (card - rating) * 0.55 };
+  }
+
+  // Size and place one illustration so its focal point lands on the target.
+  place(layer, name) {
+    const f = this.frame(), F = FOCUS[name], M = 30; // M: spare width on each side for the drift
+    const S = Math.max(F.s * f.H, f.W + 2 * M);
+    const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+    const left = clamp(f.W / 2 - F.x * S, f.W - S + M, -M);
+    // Keep the image's top edge inside the faded zone and its bottom below the card's top.
+    const top = clamp(f.targetY - F.y * S, f.card + 60 - S, f.when);
+    Object.assign(layer.style, { left: `${left}px`, top: `${top}px`, width: `${S}px`, height: `${S}px` });
+    const dot = layer.querySelector('.dot');
+    dot.style.left = `${F.x * 100}%`; dot.style.top = `${F.y * 100}%`;
+    // Screen fades: clear behind the date line, solid just under the score, fading out below the card's top.
+    const art = this.$('.art').style;
+    art.setProperty('--fa', `${f.when}px`); art.setProperty('--fb', `${f.rating + 24}px`); art.setProperty('--fc', `${f.card + 50}px`);
+    this.$('.target').style.top = `${f.targetY}px`;
+  }
+
+  replace() { this.root.querySelectorAll('.layer').forEach((l) => this.place(l, l.dataset.art)); }
+
+  addLayer(i) {
+    const name = artOf(i);
+    const layer = document.createElement('div');
+    layer.className = 'layer'; layer.dataset.art = name;
+    layer.innerHTML = `<img src="../assets/conditions/${name}.webp" alt=""><span class="dot"></span>`;
+    this.$('.pan').appendChild(layer);
+    this.place(layer, name);
+    return layer;
+  }
+
+  put(slot, html, cls = '') { slot.innerHTML = `<div class="ly ${cls}">${html}</div>`; }
+
+  swap(slot, html, { dx = 0, dy = 0, delay = 0, cls = '' } = {}) {
+    const k = K();
+    const old = [...slot.children].filter((l) => !l.classList.contains('leaving'));
+    const neu = document.createElement('div');
+    neu.className = `ly ${cls}`; neu.innerHTML = html;
+    slot.appendChild(neu);
+    if (reduced()) { old.forEach((l) => l.remove()); return; }
+    old.forEach((l) => {
+      l.classList.add('leaving'); l.style.pointerEvents = 'none';
+      l.getAnimations().forEach((a) => a.pause());
+      const from = getComputedStyle(l).opacity;
+      l.animate([{ opacity: from, transform: 'none' }, { opacity: 0, transform: `translate(${-dx}px, ${-dy}px)` }],
+        { duration: 380 * k, delay: delay * k, easing: EASE_IN_OUT, fill: 'forwards' }).finished.then(() => l.remove()).catch(() => {});
+    });
+    neu.animate([{ opacity: 0, transform: `translate(${dx}px, ${dy}px)` }, { opacity: 1, transform: 'none' }],
+      { duration: 520 * k, delay: (delay + 60) * k, easing: SMOOTH, fill: 'backwards' });
+  }
+
+  countTo(to) {
+    const el = this.$('.rating b');
+    const from = Number(el.textContent) || to;
+    const dur = 600 * K(), t0 = performance.now(), token = this.token;
+    if (reduced() || from === to) { el.textContent = to; return; }
+    const step = (t) => {
+      if (token !== this.token) return;
+      const p = Math.min(1, (t - t0) / dur);
+      const e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      el.textContent = Math.round(from + (to - from) * e);
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  setSky(i) {
+    const name = artOf(i);
+    this.root.style.setProperty('--bg', SKY[name]);
+    this.root.style.setProperty('--fg', DARK_SKY.has(name) ? '#f3f1ea' : 'var(--ink)');
+  }
+
+  markDay(i) {
+    this.$('.pill').style.transform = `translateX(${i * 100}%)`;
+    this.root.querySelectorAll('.d').forEach((b, n) => b.classList.toggle('sel', n === i));
+    const drift = document.getElementById('pan').classList.contains('on') ? (i - (DAYS.length - 1) / 2) * -5 : 0;
+    this.$('.pan').style.transform = `translateX(${drift}px)`;
+  }
+
+  changeArt(i) {
+    const k = K(), T = 900 * k;
+    const old = [...this.$('.pan').querySelectorAll('.layer')];
+    const layer = this.addLayer(i);
+    const done = () => old.forEach((l) => l.remove());
+    if (reduced()) { done(); return; }
+    old.forEach((l) => l.getAnimations().forEach((a) => a.finish()));
+    if (this.variant === 'dissolve') {
+      layer.animate([{ opacity: 0, transform: 'scale(1.05)' }, { opacity: 1, transform: 'none' }], { duration: T, easing: SMOOTH }).finished.then(done).catch(() => {});
+    } else {
+      layer.classList.add('tide');
+      const kf = [{ maskPosition: '0 0%', webkitMaskPosition: '0 0%' }, { maskPosition: '0 100%', webkitMaskPosition: '0 100%' }];
+      layer.animate(kf, { duration: T * 1.15, easing: EASE_IN_OUT }).finished.then(() => { layer.classList.remove('tide'); done(); }).catch(() => {});
+      layer.animate([{ transform: 'translateY(14px)' }, { transform: 'none' }], { duration: T * 1.15, easing: SMOOTH });
+    }
+  }
+
+  select(i) {
+    if (i === this.sel) return;
+    const from = this.sel, d = DAYS[i];
+    const dir = Math.sign(i - from) || 1;
+    const artChanges = artOf(i) !== artOf(from);
+    this.sel = i; this.token++;
+    this.markDay(i);
+    this.setSky(i);
+    const lag = artChanges ? 120 : 0;
+    this.swap(this.$('.when-sw'), whenLabel(i), { dy: 8, delay: lag, cls: 'when' });
+    if (VERDICT[d.call] !== VERDICT[DAYS[from].call]) this.swap(this.$('.verdict-sw'), VERDICT[d.call], { dy: 14, delay: lag + 40, cls: 'verdict' });
+    this.$('.rating').className = `rating ${tone(d.call)}`;
+    this.countTo(d.avg);
+    const vals = factValues(d), oldVals = factValues(DAYS[from]);
+    ['.f0', '.f1', '.f2'].forEach((s, n) => { if (vals[n] !== oldVals[n]) this.swap(this.$(s), vals[n], { dx: 18 * dir, delay: lag + n * 30 }); });
+    const h = hintHTML(i);
+    if (h !== hintHTML(from)) this.swap(this.$('.hint-slot'), h, { dx: 18 * dir, delay: lag + 90 });
+    if (artChanges) this.changeArt(i);
+  }
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const phones = [new Phone(document.getElementById('p-dissolve'), 'dissolve'), new Phone(document.getElementById('p-tide'), 'tide')];
+function selectAll(i) { phones.forEach((p) => p.select(i)); }
+function loadAll() { stopPlay(); phones.forEach((p) => p.load()); }
+let playTimer = null;
+function togglePlay() { playTimer ? stopPlay() : startPlay(); }
+function startPlay() {
+  document.getElementById('play').classList.add('on');
+  const step = () => { selectAll((phones[0].sel + 1) % DAYS.length); playTimer = setTimeout(step, 1800 * K()); };
+  step();
+}
+function stopPlay() { clearTimeout(playTimer); playTimer = null; document.getElementById('play').classList.remove('on'); }
+const toggle = (id, cls) => document.getElementById(id).classList.toggle('on', document.body.classList.toggle(cls));
+function toggleSlow() { toggle('slow', 'slow'); }
+function toggleDots() { toggle('dots', 'dots'); }
+function toggleSmall() { toggle('small', 'small'); requestAnimationFrame(() => phones.forEach((p) => p.replace())); }
+function togglePan() { document.getElementById('pan').classList.toggle('on'); phones.forEach((p) => p.markDay(p.sel)); }
+function setWeek(w) {
+  DAYS = WEEKS[w];
+  document.getElementById('wk-mixed').classList.toggle('on', w === 'mixed');
+  document.getElementById('wk-live').classList.toggle('on', w === 'live');
+  loadAll();
+}
+Object.values(ART).forEach((f) => { new Image().src = `../assets/conditions/${f}.webp`; });
+document.fonts.ready.then(loadAll);
+</script>
+</body>
+</html>
