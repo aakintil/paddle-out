@@ -1,29 +1,7 @@
 {
-  "generatedAt": "2026-12-14T03:10:32.559Z",
-  "tideFetchedAt": "2026-12-14T03:10:32.513Z",
+  "generatedAt": "2026-12-15T18:10:52.167Z",
+  "tideFetchedAt": "2026-12-15T18:10:52.125Z",
   "_tideCache": {
-    "2026-12-14": [
-      {
-        "decHour": 1.8,
-        "type": "Low",
-        "heightM": -0.195
-      },
-      {
-        "decHour": 7.783333333333333,
-        "type": "High",
-        "heightM": 0.32
-      },
-      {
-        "decHour": 14.15,
-        "type": "Low",
-        "heightM": -0.469
-      },
-      {
-        "decHour": 21.133333333333333,
-        "type": "High",
-        "heightM": 0.334
-      }
-    ],
     "2026-12-15": [
       {
         "decHour": 2.5666666666666664,
@@ -210,82 +188,60 @@
         "decHour": 17.266666666666666,
         "type": "High",
         "heightM": 0.409
+      },
+      {
+        "decHour": 22.583333333333332,
+        "type": "Low",
+        "heightM": -0.36
+      }
+    ],
+    "2026-12-24": [
+      {
+        "decHour": 4.833333333333333,
+        "type": "High",
+        "heightM": 0.57
+      },
+      {
+        "decHour": 11.25,
+        "type": "Low",
+        "heightM": -0.723
+      },
+      {
+        "decHour": 18.083333333333332,
+        "type": "High",
+        "heightM": 0.463
+      },
+      {
+        "decHour": 23.4,
+        "type": "Low",
+        "heightM": -0.377
+      }
+    ],
+    "2026-12-25": [
+      {
+        "decHour": 5.683333333333334,
+        "type": "High",
+        "heightM": 0.572
+      },
+      {
+        "decHour": 11.983333333333333,
+        "type": "Low",
+        "heightM": -0.742
       }
     ]
   },
   "forecast": [
     {
-      "date": "Mon Dec 14",
-      "label": "Today",
-      "day": "Mon",
-      "call": "GO NOW",
-      "avg": 55,
-      "swell": {
-        "type": "Groundswell",
-        "period": 9.2,
-        "height": 0.9,
-        "wind": 8,
-        "condition": "Clean"
-      },
-      "tide": {
-        "ht": "7:47am",
-        "window": "6:17am – 8:17am",
-        "start": 6.28,
-        "end": 8.28
-      },
-      "wave": {
-        "near": {
-          "label": "Knee",
-          "m": "0.36m",
-          "h": 24
-        },
-        "mid": {
-          "label": "Waist",
-          "m": "0.63m",
-          "h": 43
-        },
-        "outer": {
-          "label": "Chest",
-          "m": "0.9m",
-          "h": 61
-        }
-      },
-      "scores": {
-        "7": 55,
-        "8": 54,
-        "9": 54,
-        "10": 55,
-        "11": 57,
-        "12": 51,
-        "13": 52,
-        "14": 52,
-        "15": 54,
-        "16": 52,
-        "17": 49,
-        "18": 51
-      },
-      "detail": {
-        "dir": "SSW",
-        "score": "55/100",
-        "temp": "27°C",
-        "crowd": "Low"
-      },
-      "rain": {
-        "beach": "Heavy",
-        "home": "Heavy"
-      }
-    },
-    {
       "date": "Tue Dec 15",
-      "label": "Tomorrow",
+      "label": "Today",
       "day": "Tue",
-      "call": "WORTH PLANNING",
-      "avg": 53,
+      "call": "GO NOW",
+      "avg": 57,
       "swell": {
         "type": "Groundswell",
-        "period": 9.6,
+        "period": 9.8,
         "height": 0.7,
-        "wind": 8,
+        "wind": 5,
         "condition": "Clean"
       },
       "tide": {
@@ -312,22 +268,22 @@
         }
       },
       "scores": {
-        "7": 54,
-        "8": 52,
-        "9": 53,
+        "7": 59,
+        "8": 55,
+        "9": 54,
         "10": 54,
-        "11": 55,
-        "12": 59,
-        "13": 60,
-        "14": 53,
-        "15": 48,
+        "11": 56,
+        "12": 60,
+        "13": 55,
+        "14": 49,
+        "15": 46,
         "16": 46,
-        "17": 46,
-        "18": 46
+        "17": 43,
+        "18": 45
       },
       "detail": {
         "dir": "S",
-        "score": "53/100",
+        "score": "57/100",
         "temp": "31°C",
         "crowd": "Low"
       },
@@ -338,15 +294,15 @@
     },
     {
       "date": "Wed Dec 16",
-      "label": "Wednesday",
+      "label": "Tomorrow",
       "day": "Wed",
       "call": "WORTH PLANNING",
-      "avg": 54,
+      "avg": 52,
       "swell": {
         "type": "Groundswell",
-        "period": 9.9,
+        "period": 9.6,
         "height": 0.7,
-        "wind": 10,
+        "wind": 9,
         "condition": "Clean"
       },
       "tide": {
@@ -373,22 +329,22 @@
         }
       },
       "scores": {
-        "7": 58,
-        "8": 53,
-        "9": 50,
+        "7": 53,
+        "8": 52,
+        "9": 51,
         "10": 52,
-        "11": 54,
+        "11": 56,
         "12": 57,
-        "13": 59,
+        "13": 51,
         "14": 48,
-        "15": 44,
-        "16": 44,
-        "17": 43,
-        "18": 44
+        "15": 45,
+        "16": 46,
+        "17": 45,
+        "18": 46
       },
       "detail": {
         "dir": "SSW",
-        "score": "54/100",
+        "score": "52/100",
         "temp": "31°C",
         "crowd": "Low"
       },
@@ -405,9 +361,9 @@
       "avg": 52,
       "swell": {
         "type": "Groundswell",
-        "period": 9.7,
+        "period": 9.6,
         "height": 0.7,
-        "wind": 6,
+        "wind": 7,
         "condition": "Clean"
       },
       "tide": {
@@ -434,28 +390,28 @@
         }
       },
       "scores": {
-        "7": 53,
-        "8": 51,
-        "9": 53,
-        "10": 53,
+        "7": 54,
+        "8": 52,
+        "9": 51,
+        "10": 52,
         "11": 56,
-        "12": 56,
-        "13": 49,
-        "14": 49,
-        "15": 48,
-        "16": 47,
-        "17": 46,
-        "18": 46
+        "12": 57,
+        "13": 51,
+        "14": 46,
+        "15": 45,
+        "16": 45,
+        "17": 44,
+        "18": 42
       },
       "detail": {
         "dir": "SSW",
         "score": "52/100",
-        "temp": "30°C",
+        "temp": "31°C",
         "crowd": "Low"
       },
       "rain": {
-        "beach": "Light",
-        "home": "Light"
+        "beach": "Dry",
+        "home": "Dry"
       }
     },
     {
@@ -463,12 +419,12 @@
       "label": "Friday",
       "day": "Fri",
       "call": "GO NOW",
-      "avg": 57,
+      "avg": 55,
       "swell": {
         "type": "Groundswell",
-        "period": 9.9,
+        "period": 9.6,
         "height": 0.6,
-        "wind": 1,
+        "wind": 2,
         "condition": "Clean"
       },
       "tide": {
@@ -495,23 +451,23 @@
         }
       },
       "scores": {
-        "7": 53,
-        "8": 53,
-        "9": 53,
+        "7": 50,
+        "8": 52,
+        "9": 52,
         "10": 54,
-        "11": 57,
-        "12": 59,
-        "13": 56,
-        "14": 52,
-        "15": 48,
-        "16": 45,
-        "17": 45,
+        "11": 55,
+        "12": 57,
+        "13": 53,
+        "14": 46,
+        "15": 42,
+        "16": 43,
+        "17": 44,
         "18": 47
       },
       "detail": {
         "dir": "SSW",
-        "score": "57/100",
-        "temp": "31°C",
+        "score": "55/100",
+        "temp": "32°C",
         "crowd": "Medium"
       },
       "rain": {
@@ -524,12 +480,12 @@
       "label": "Saturday",
       "day": "Sat",
       "call": "GO NOW",
-      "avg": 59,
+      "avg": 57,
       "swell": {
         "type": "Groundswell",
         "period": 10.2,
         "height": 0.6,
-        "wind": 3,
+        "wind": 4,
         "condition": "Clean"
       },
       "tide": {
@@ -556,22 +512,22 @@
         }
       },
       "scores": {
-        "7": 54,
+        "7": 55,
         "8": 54,
-        "9": 55,
-        "10": 56,
-        "11": 59,
-        "12": 61,
-        "13": 58,
-        "14": 54,
+        "9": 53,
+        "10": 53,
+        "11": 56,
+        "12": 59,
+        "13": 57,
+        "14": 53,
         "15": 49,
         "16": 46,
-        "17": 46,
-        "18": 48
+        "17": 47,
+        "18": 49
       },
       "detail": {
         "dir": "SSW",
-        "score": "59/100",
+        "score": "57/100",
         "temp": "32°C",
         "crowd": "High"
       },
@@ -585,12 +541,12 @@
       "label": "Sunday",
       "day": "Sun",
       "call": "WORTH PLANNING",
-      "avg": 51,
+      "avg": 50,
       "swell": {
         "type": "Groundswell",
         "period": 10.4,
-        "height": 0.6,
-        "wind": 11,
+        "height": 0.7,
+        "wind": 13,
         "condition": "Clean"
       },
       "tide": {
@@ -598,67 +554,6 @@
         "window": "12:49pm – 2:49pm",
         "start": 12.82,
         "end": 14.82
-      },
-      "wave": {
-        "near": {
-          "label": "Ankle",
-          "m": "0.24m",
-          "h": 16
-        },
-        "mid": {
-          "label": "Knee",
-          "m": "0.42m",
-          "h": 29
-        },
-        "outer": {
-          "label": "Waist",
-          "m": "0.6m",
-          "h": 41
-        }
-      },
-      "scores": {
-        "7": 58,
-        "8": 59,
-        "9": 60,
-        "10": 58,
-        "11": 55,
-        "12": 53,
-        "13": 51,
-        "14": 50,
-        "15": 50,
-        "16": 49,
-        "17": 49,
-        "18": 49
-      },
-      "detail": {
-        "dir": "SSW",
-        "score": "51/100",
-        "temp": "30°C",
-        "crowd": "High"
-      },
-      "rain": {
-        "beach": "Dry",
-        "home": "Dry"
-      }
-    },
-    {
-      "date": "Mon Dec 21",
-      "label": "Monday",
-      "day": "Mon",
-      "call": "GO NOW",
-      "avg": 58,
-      "swell": {
-        "type": "Groundswell",
-        "period": 10.3,
-        "height": 0.7,
-        "wind": 6,
-        "condition": "Clean"
-      },
-      "tide": {
-        "ht": "3:25pm",
-        "window": "1:55pm – 3:55pm",
-        "start": 13.92,
-        "end": 15.92
       },
       "wave": {
         "near": {
@@ -678,24 +573,24 @@
         }
       },
       "scores": {
-        "7": 53,
-        "8": 54,
-        "9": 57,
-        "10": 59,
-        "11": 61,
-        "12": 60,
-        "13": 59,
-        "14": 58,
-        "15": 57,
-        "16": 56,
-        "17": 54,
-        "18": 54
+        "7": 58,
+        "8": 58,
+        "9": 58,
+        "10": 57,
+        "11": 56,
+        "12": 53,
+        "13": 50,
+        "14": 48,
+        "15": 47,
+        "16": 46,
+        "17": 46,
+        "18": 46
       },
       "detail": {
         "dir": "SSW",
-        "score": "58/100",
-        "temp": "32°C",
-        "crowd": "Low"
+        "score": "50/100",
+        "temp": "31°C",
+        "crowd": "High"
       },
       "rain": {
         "beach": "Dry",
@@ -703,23 +598,23 @@
       }
     },
     {
-      "date": "Tue Dec 22",
-      "label": "Tuesday",
-      "day": "Tue",
-      "call": "GO NOW",
-      "avg": 56,
+      "date": "Mon Dec 21",
+      "label": "Monday",
+      "day": "Mon",
+      "call": "WORTH PLANNING",
+      "avg": 52,
       "swell": {
         "type": "Groundswell",
-        "period": 9.4,
+        "period": 10.2,
         "height": 0.8,
-        "wind": 8,
+        "wind": 12,
         "condition": "Clean"
       },
       "tide": {
-        "ht": "4:23pm",
-        "window": "2:53pm – 4:53pm",
-        "start": 14.88,
-        "end": 16.88
+        "ht": "3:25pm",
+        "window": "1:55pm – 3:55pm",
+        "start": 13.92,
+        "end": 15.92
       },
       "wave": {
         "near": {
@@ -739,23 +634,206 @@
         }
       },
       "scores": {
-        "7": 54,
+        "7": 55,
         "8": 55,
         "9": 56,
-        "10": 58,
-        "11": 60,
-        "12": 60,
-        "13": 59,
-        "14": 58,
-        "15": 56,
-        "16": 53,
+        "10": 56,
+        "11": 55,
+        "12": 53,
+        "13": 52,
+        "14": 52,
+        "15": 51,
+        "16": 51,
         "17": 51,
-        "18": 49
+        "18": 51
       },
       "detail": {
         "dir": "SSW",
-        "score": "56/100",
-        "temp": "33°C",
+        "score": "52/100",
+        "temp": "31°C",
+        "crowd": "Low"
+      },
+      "rain": {
+        "beach": "Dry",
+        "home": "Dry"
+      }
+    },
+    {
+      "date": "Tue Dec 22",
+      "label": "Tuesday",
+      "day": "Tue",
+      "call": "WORTH PLANNING",
+      "avg": 50,
+      "swell": {
+        "type": "Groundswell",
+        "period": 9.4,
+        "height": 0.9,
+        "wind": 12,
+        "condition": "Clean"
+      },
+      "tide": {
+        "ht": "4:23pm",
+        "window": "2:53pm – 4:53pm",
+        "start": 14.88,
+        "end": 16.88
+      },
+      "wave": {
+        "near": {
+          "label": "Knee",
+          "m": "0.36m",
+          "h": 24
+        },
+        "mid": {
+          "label": "Waist",
+          "m": "0.63m",
+          "h": 43
+        },
+        "outer": {
+          "label": "Chest",
+          "m": "0.9m",
+          "h": 61
+        }
+      },
+      "scores": {
+        "7": 59,
+        "8": 59,
+        "9": 59,
+        "10": 58,
+        "11": 57,
+        "12": 55,
+        "13": 53,
+        "14": 51,
+        "15": 50,
+        "16": 49,
+        "17": 48,
+        "18": 47
+      },
+      "detail": {
+        "dir": "SSW",
+        "score": "50/100",
+        "temp": "32°C",
+        "crowd": "Low"
+      },
+      "rain": {
+        "beach": "Dry",
+        "home": "Dry"
+      }
+    },
+    {
+      "date": "Wed Dec 23",
+      "label": "Wednesday",
+      "day": "Wed",
+      "call": "MARGINAL",
+      "avg": 43,
+      "swell": {
+        "type": "Groundswell",
+        "period": 8.5,
+        "height": 0.8,
+        "wind": 14,
+        "condition": "Clean"
+      },
+      "tide": {
+        "ht": "5:16pm",
+        "window": "3:46pm – 5:46pm",
+        "start": 15.77,
+        "end": 17.77
+      },
+      "wave": {
+        "near": {
+          "label": "Ankle",
+          "m": "0.32m",
+          "h": 22
+        },
+        "mid": {
+          "label": "Waist",
+          "m": "0.56m",
+          "h": 38
+        },
+        "outer": {
+          "label": "Waist",
+          "m": "0.8m",
+          "h": 54
+        }
+      },
+      "scores": {
+        "7": 52,
+        "8": 52,
+        "9": 52,
+        "10": 51,
+        "11": 49,
+        "12": 47,
+        "13": 45,
+        "14": 44,
+        "15": 43,
+        "16": 43,
+        "17": 42,
+        "18": 41
+      },
+      "detail": {
+        "dir": "SSW",
+        "score": "43/100",
+        "temp": "30°C",
+        "crowd": "Low"
+      },
+      "rain": {
+        "beach": "Dry",
+        "home": "Dry"
+      }
+    },
+    {
+      "date": "Thu Dec 24",
+      "label": "Thursday",
+      "day": "Thu",
+      "call": "MARGINAL",
+      "avg": 37,
+      "swell": {
+        "type": "Wind chop",
+        "period": 7.7,
+        "height": 0.7,
+        "wind": 13,
+        "condition": "Clean"
+      },
+      "tide": {
+        "ht": "6:05pm",
+        "window": "4:35pm – 6:35pm",
+        "start": 16.58,
+        "end": 18.58
+      },
+      "wave": {
+        "near": {
+          "label": "Ankle",
+          "m": "0.28m",
+          "h": 19
+        },
+        "mid": {
+          "label": "Knee",
+          "m": "0.49m",
+          "h": 33
+        },
+        "outer": {
+          "label": "Waist",
+          "m": "0.7m",
+          "h": 48
+        }
+      },
+      "scores": {
+        "7": 44,
+        "8": 44,
+        "9": 43,
+        "10": 42,
+        "11": 40,
+        "12": 38,
+        "13": 37,
+        "14": 37,
+        "15": 37,
+        "16": 37,
+        "17": 37,
+        "18": 37
+      },
+      "detail": {
+        "dir": "SSW",
+        "score": "37/100",
+        "temp": "31°C",
         "crowd": "Low"
       },
       "rain": {
