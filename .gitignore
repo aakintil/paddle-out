@@ -7,3 +7,6 @@ node_modules/
 # directly by the app (SVG versions + one compressed WebP are), kept locally
 # for reference/re-export instead of bloating repo history.
 assets/conditions/raster/*.png
+
+# Showcase videos stay local
+videos/
