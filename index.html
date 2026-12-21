@@ -335,7 +335,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     <div class="hint-slot sw" id="hint"></div>
     <div class="strip" id="strip" role="group" aria-label="Choose a day"></div>
     <div class="early-row" id="early-row"></div>
-    <button class="cta" id="cta" onclick="openReport()">Full surf report</button>
+    <button class="cta" id="cta" onclick="openReport(); track('open-report', 'Opened the full surf report')">Full surf report</button>
   </section>
 
   <div class="scrim" id="scrim" onclick="closeReport()"></div>
@@ -480,11 +480,11 @@ function hintHTML(i) {
   if (tone(d.call) !== 'go') {
     if (!goodLater.length) return `<div class="hint flat">No good days in the next ${DAYS.length}</div>`;
     const j = goodLater[0].k;
-    return `<button class="hint" onclick="selectDay(${j})">Next good day: ${dayName(j)} <span>${DAYS[j].avg}/100 →</span></button>`;
+    return `<button class="hint" onclick="selectDay(${j}, 'hint')">Next good day: ${dayName(j)} <span>${DAYS[j].avg}/100 →</span></button>`;
   }
   const better = goodLater.filter(({ x }) => x.avg > d.avg).sort((a, b) => b.x.avg - a.x.avg)[0];
   if (better) {
-    return `<button class="hint" onclick="selectDay(${better.k})">Even better: ${dayName(better.k)} <span>${better.x.avg}/100 →</span></button>`;
+    return `<button class="hint" onclick="selectDay(${better.k}, 'hint')">Even better: ${dayName(better.k)} <span>${better.x.avg}/100 →</span></button>`;
   }
   return `<div class="hint best">★ Best day of the next ${DAYS.length}</div>`;
 }
@@ -639,7 +639,7 @@ function buildStrip() {
   const strip = document.getElementById('strip');
   strip.innerHTML = `<div class="pill" id="pill" style="width:${100 / DAYS.length}%"></div>` + DAYS.map((d, i) => {
     const h = Math.max(4, Math.round((Math.min(90, Math.max(20, d.avg)) - 20) / 70 * 32));
-    return `<button class="d${isEarly(i) ? ' early' : ''}" onclick="selectDay(${i})"
+    return `<button class="d${isEarly(i) ? ' early' : ''}" onclick="selectDay(${i}, 'strip')"
         aria-pressed="false" aria-label="${dayName(i)}, ${VERDICT[d.call] || ''} ${d.avg} out of 100">
       <span class="bar-wrap"><span class="bar ${tone(d.call)}" style="height:${h}px"></span></span>
       <span class="n">${d.avg}</span>
@@ -668,8 +668,11 @@ function markDay(i) {
 
 /* ───────── Changing day ───────── */
 
-function selectDay(i) {
+function selectDay(i, via) {
   if (i === sel) return;
+  // Which days people look at, and whether they got there from the day strip or the hint.
+  // Days count from today, so day-0 is today and day-7 onward is the early look.
+  if (via) track(`${via === 'hint' ? 'hint-to' : 'tap'}-day-${i}`, `${via === 'hint' ? 'Hint to' : 'Tapped'} day ${i} (${i === 0 ? 'today' : i >= EARLY_LOOK_FROM ? 'early look' : `${i} ahead`})`);
   const from = sel;
   const dir = Math.sign(i - from) || 1; // card text drifts the way you moved along the strip
   const artChanges = artName(i) !== artName(from);
@@ -793,6 +796,15 @@ function reportHTML(d) {
     </div>`;
 }
 
+/* ───────── Visit counting ───────── */
+
+// GoatCounter (paddleout.goatcounter.com) counts visits on its own, with no
+// cookies. This logs what people do on the page too. It does nothing until
+// the script has loaded, if a blocker stops it, or on localhost.
+function track(name, title) {
+  window.goatcounter?.count?.({ path: name, title, event: true });
+}
+
 /* ───────── Start ───────── */
 
 // Show the page as soon as the forecast and today's illustration are in;
@@ -825,5 +837,7 @@ async function init() {
 }
 init();
 </script>
+<!-- Visit counting: no cookies; also reads ?ref=… on links, e.g. ?ref=linkedin -->
+<script data-goatcounter="https://paddleout.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>
